@@ -27,7 +27,7 @@ CREATE TABLE packages (
     tracking_code       VARCHAR(60),
     sender              VARCHAR(150),
     owner_id            INT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-    receiver_id         INT          REFERENCES users(id) ON DELETE RESTRICT,
+    personal_receptor_id INT          REFERENCES users(id) ON DELETE RESTRICT,
     location_id         INT          REFERENCES locations(id) ON DELETE SET NULL,
     status              package_status NOT NULL DEFAULT 'stored',
     received_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
