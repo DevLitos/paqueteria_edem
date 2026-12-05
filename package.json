@@ -1,0 +1,27 @@
+{
+  "name": "paqueteria_edem",
+  "version": "1.0.0",
+  "description": "Gestión de paquetes de la recepción de EDEM",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DevLitos/paqueteria_edem.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/DevLitos/paqueteria_edem/issues"
+  },
+  "homepage": "https://github.com/DevLitos/paqueteria_edem#readme",
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

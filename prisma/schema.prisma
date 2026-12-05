@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserType {
+  staff
+  student
+  entrepreneur
+
+  @@map("user_type")
+}
+
+enum PackageStatus {
+  stored
+  delivered
+
+  @@map("package_status")
+}
+
+enum EmailNotificationStatus {
+  pending
+  sent
+  failed
+
+  @@map("email_notification_status")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  firstName    String   @map("first_name") @db.VarChar(80)
+  lastName     String?  @map("last_name") @db.VarChar(120)
+  email        String   @unique(map: "ux_users_email") @db.VarChar(150)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  type         UserType
+  phone        String?  @db.VarChar(20)
+  isAdmin      Boolean  @default(false) @map("is_admin")
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  ownedPackages     Package[] @relation("PackageOwner")
+  receivedPackages  Package[] @relation("PackageReceptor")
+  deliveredPackages Package[] @relation("PackageDeliveredBy")
+
+  @@map("users")
+}
+
+model Location {
+  id       Int       @id @default(autoincrement())
+  code     String    @unique @db.VarChar(20)
+  packages Package[]
+
+  @@map("locations")
+}
+
+model Package {
+  id                    Int           @id @default(autoincrement())
+  trackingCode          String?       @map("tracking_code") @db.VarChar(60)
+  sender                String?       @db.VarChar(150)
+  ownerId               Int           @map("owner_id")
+  personalReceptorId    Int?          @map("personal_receptor_id")
+  personalDeliveredById Int?          @map("personal_delivered_by")
+  locationId            Int?          @map("location_id")
+  status                PackageStatus @default(stored)
+  receivedAt            DateTime      @default(now()) @map("received_at") @db.Timestamptz(6)
+  deliveredAt           DateTime?     @map("delivered_at") @db.Timestamptz(6)
+
+  owner               User      @relation("PackageOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  personalReceptor    User?     @relation("PackageReceptor", fields: [personalReceptorId], references: [id], onDelete: Restrict)
+  personalDeliveredBy User?     @relation("PackageDeliveredBy", fields: [personalDeliveredById], references: [id], onDelete: NoAction)
+  location            Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  emailNotifications EmailNotification[]
+
+  @@map("packages")
+}
+
+model EmailNotification {
+  id        Int                     @id @default(autoincrement())
+  packageId Int                     @map("package_id")
+  status    EmailNotificationStatus
+  package   Package                 @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  @@map("email_notifications")
+}
