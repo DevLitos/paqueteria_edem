@@ -2,17 +2,21 @@
 
 Repo de trabajo: `DevLitos/paqueteria_edem`. Back con la misma arquitectura que `academia-api`
 (Express 5 + Prisma 7 + zod, capas routes → controllers → services → repositories).
-**Login:** de momento una pantalla "Entrar con Microsoft" **simulada** (sin auth real), con todo preparado y detrás de un flag para activar Microsoft de verdad si da tiempo (ver sección 5).
 Front estático (HTML + JS + CSS) que consume `/api/v1`.
 
-Estructura propuesta del repo:
+**Idioma:** el código, las rutas de la API y los nombres de la BD van en inglés; la documentación, en español.
+
+**Login:** login normal con email y contraseña (Argon2id) y JWT propio. **No hay registro**: la organización ya tiene dadas de alta a las personas que usarán la app (personal de recepción). Microsoft es una integración **opcional**, solo si el proyecto pasa a producción, y está diseñada para enchufarse sin tocar el resto de la app (ver sección 5 y `MSAL-auth-integration.md`).
+
+Estructura del repo:
 
 ```
 paqueteria_edem/
-├─ sql/            (ya existe, queda como referencia)
-├─ backend/        (copia de la estructura de academia-api: src/, prisma/, docker-compose.yml)
-├─ frontend/       (estático; se puede servir desde Express con express.static)
-└─ docs/
+├─ backend/src/          (Express: routes, controllers, services, repositories, auth, middlewares)
+├─ prisma/               (schema.prisma, migraciones y seed)
+├─ static/               (front estático, servido desde Express con express.static)
+├─ sql/                  (solo referencia; la fuente de verdad es schema.prisma)
+└─ docker-compose.yml    (PostgreSQL local)
 ```
 
 ---
@@ -21,13 +25,13 @@ paqueteria_edem/
 
 ```mermaid
 flowchart LR
-    F["Front estático<br/>HTML + JS + CSS"] -->|"fetch /api/v1"| MW
+    F["Front estático<br/>HTML + JS + CSS"] -->|"fetch /api/v1 + Bearer JWT"| MW
     subgraph API["Backend Node + Express 5 + Prisma 7"]
-        MW["Middlewares<br/>helmet, cors, rate-limit, requireAuth (flag AUTH_MODE), requireRole, validate zod"] --> RT[Routes] --> C[Controllers] --> S[Services] --> RP["Repositories - Prisma"]
-        S --> PC["Pickup codes<br/>número aleatorio, HMAC, caducidad"]
-        S --> N["Notifications<br/>interfaz de canal"]
+        MW["Middlewares<br/>helmet, cors, rate-limit, requireAuth, requireRole, validate zod"] --> RT[Routes] --> C[Controllers] --> S[Services] --> RP["Repositories - Prisma"]
+        S --> PC["Códigos de recogida<br/>6 dígitos aleatorios, HMAC, caducidad"]
+        S --> N["Notificaciones<br/>email"]
     end
-    RP --> DB[("PostgreSQL<br/>users, packages, locations,<br/>package_events, pickup_codes, notifications")]
+    RP --> DB[("PostgreSQL<br/>users, packages, locations,<br/>package_events, pickup_codes, email_notifications")]
     N -->|"SMTP / Resend"| M[Email]
     M --> U["Destinatario"]
 ```
@@ -45,28 +49,28 @@ sequenceDiagram
     actor Dest as Destinatario
 
     Note over Rep: Llega el repartidor con un paquete
-    Rep->>F: Pulsa Entrar con Microsoft al inicio del turno
-    F->>API: POST /auth/mock-login (modo demo) o POST /auth/microsoft (modo real)
-    API-->>F: Usuario de recepción (sin token en modo demo, JWT en modo real)
+    Rep->>F: Inicia sesión con email y contraseña al empezar el turno
+    F->>API: POST /auth/login
+    API-->>F: { token } (JWT propio, 15 min)
 
     Rep->>F: Formulario: destinatario, remitente, ubicación, nº seguimiento
     F->>API: POST /packages
-    API->>DB: Transacción: paquete + evento received + código de recogida (número aleatorio, guardado hasheado)
-    API-->>F: 201 con el id del paquete (la etiqueta es P- + id, ej. P-1)
-    F-->>Rep: Etiqueta con código grande, destinatario y QR, y window.print()
-    Rep->>Rep: Pega la etiqueta y guarda el paquete en su ubicación
+    API->>DB: Transacción: paquete + evento received + código de recogida (guardado como HMAC)
+    API-->>F: 201 con el id del paquete (ej. 1)
+    F-->>Rep: Muestra P-1 en grande (el prefijo lo pone el front)
+    Rep->>Rep: Escribe P-1 a mano en el paquete y lo guarda en su ubicación
 
-    API-)Mail: Tras el commit, de forma asíncrona: email con el P-id, el código de recogida y su QR
-    API->>DB: notification (sent o failed) + evento notified
-    Mail-->>Dest: Tu paquete P-1 está en recepción. Código de recogida: 482913
+    API-)Mail: Tras el commit, de forma asíncrona: email con el código de recogida de 6 dígitos
+    API->>DB: email_notification (sent o failed) + evento notified
+    Mail-->>Dest: Tienes un paquete en recepción. Código de recogida: 482913
 
-    Dest->>Rep: Se presenta y dice solo el número 482913 (o enseña el QR)
-    Rep->>F: Teclea o escanea
+    Dest->>Rep: Se presenta y dice el código 482913
+    Rep->>F: Teclea el código
     F->>API: POST /packages/verify-code con solo el código
-    API->>DB: Busca el código por su hash y comprueba caducidad y uso único
-    API->>DB: status delivered, delivered_by, delivered_at + evento delivered
-    API-->>F: Id del paquete + ubicación
-    F-->>Rep: Paquete P-1 en estantería B2
+    API->>DB: Busca el código por su HMAC y comprueba caducidad y uso único
+    API->>DB: status delivered, personal_delivered_by, delivered_at + evento delivered
+    API-->>F: Id del paquete + nombre del destinatario
+    F-->>Rep: Paquete P-1 · Lucía Martín
     Rep->>Dest: Entrega el paquete
 
     opt Entrega marcada por error
@@ -77,50 +81,55 @@ sequenceDiagram
 ```
 
 Reglas clave:
-- **En la etiqueta solo va el identificador `P-` + id del paquete** (el paquete 1 es `P-1`). No se guarda en ninguna columna: se calcula a partir del id, y la API devuelve ya el campo `code` formado.
-- **El código de recogida es un número aleatorio distinto del id**, solo va en el email y es lo único que el destinatario dice en recepción. Con él, la app muestra a recepción qué paquete es y dónde está. Si fuera el propio id, cualquiera que vea la etiqueta podría recogerlo.
+- **El id del paquete es el autoincremental normal.** El prefijo `P-` es **solo del front** (el paquete 1 se muestra como `P-1`): no se guarda en ninguna columna y la API no lo devuelve. Si se busca `P-12`, el front quita el prefijo y envía `12`.
+- **No hay QR ni etiqueta impresa.** Recepción escribe `P-<id>` a mano en el paquete. El email lleva solo el código de recogida. Imprimir etiquetas queda como línea futura (sección 7).
+- **El código de recogida es un número aleatorio de 6 dígitos, distinto del id.** Es lo único que va en el email y lo único que el destinatario dice en recepción. Al teclearlo, la app muestra el número de paquete y el nombre del destinatario. Si fuera el propio id, cualquiera que vea el número escrito en el paquete podría recogerlo.
 - Si el email falla, el paquete **ya está registrado**. Se guarda la notificación como `failed` y recepción tiene un botón "reenviar".
-- Todo cambio (alta, impresión, aviso, entrega, reversión) genera una fila en `package_events`, que es solo inserción.
+- Todo cambio (alta, aviso, entrega, reversión, corrección) genera una fila en `package_events`, que es solo inserción. El usuario de cada evento sale de `req.user`.
 
 ---
 
-## 3. Base de datos: qué falta en `sql/create_tables.sql`
+## 3. Base de datos: estado y cambios pendientes
 
-El SQL actual cubre `users`, `locations` y `packages`, pero no recoge varias decisiones del md. Cambios necesarios:
+Fuente de verdad: `prisma/schema.prisma` y sus migraciones. `sql/create_tables.sql` queda como documentación.
 
-| Cambio | Por qué |
-|---|---|
-| *(ninguna columna para la etiqueta)* | La etiqueta es `'P-' + packages.id` y se calcula, no se guarda. Para buscar por `P-12` basta quitar el prefijo y buscar por id. |
-| `users.password_hash` pasa a **NULL** (o se elimina) | Nadie usa contraseña propia: los destinatarios no tienen login y recepción entra en modo demo o con Microsoft. Ahora es `NOT NULL`, así que no se podrían crear usuarios. |
-| Tabla `package_events` (id, package_id, type, user_id, detail JSONB, created_at) | Trazabilidad. Es el núcleo del proyecto. |
-| Tabla `pickup_codes` (id, package_id, code_hash, expires_at, used_at) + índice único sobre `code_hash` para los no usados | Número aleatorio de un solo uso. Se guarda un HMAC (determinista), no el número, para poder buscarlo por él. |
-| Tabla `notifications` (id, package_id, channel, sent_at, result, error) | Registro de avisos. |
-| Columna de rol en `users` (`recipient` / `reception` / `admin`) | Hoy solo existe `is_admin`, y no distingue quién es de recepción. |
-| `receiver_id` → renombrar a `picked_up_by` | El md habla de `recogido_por`. Así `owner_id` es el destinatario y `picked_up_by` quien lo retira (puede ser otra persona). |
-| `locations.id ON DELETE SET NULL` → `RESTRICT` | Si se borra una ubicación con paquetes guardados, se perdería dónde están. |
+La migración `init` (bloque 1.B) replica el SQL. Decisiones ya tomadas en el código:
+- **No hay columna de rol:** el rol se deduce de `is_admin` y `type` (`is_admin` → admin, `type = staff` → reception, resto → recipient). Ver el punto 7 de la sección 6.
+- **Usuarios sin contraseña:** el seed guarda `"!"` en `password_hash`. No es un hash válido, así que esos usuarios no pueden iniciar sesión. Los destinatarios nunca tienen contraseña.
 
-Fuente de verdad: `schema.prisma` y las migraciones de Prisma. El SQL queda como documentación.
+Cambios pendientes (cada uno lo hace, con su migración, el bloque que lo necesita):
 
-## 4. API (`/api/v1`, en inglés para ir con el SQL)
+| Cambio | Por qué | Bloque |
+|---|---|---|
+| *(ninguna columna para el `P-`)* | El `P-` lo pone el front. | — |
+| Tabla `package_events` (id, package_id, type, user_id, detail JSONB, created_at) | Trazabilidad. Es el núcleo del proyecto. | 2.A |
+| Tabla `pickup_codes` (id, package_id, code_hash, expires_at, used_at) + índice único sobre `code_hash` para los no usados | Número aleatorio de un solo uso. Se guarda un HMAC (determinista), no el número, para poder buscarlo por él. | 3.B |
+| Ampliar `email_notifications` (`sent_at`, `error`) | Registro de avisos y fallos. | 3.B |
+| Contraseñas reales (Argon2id) para el personal en el seed | Login local sin mocks. | 3.A |
+| Índice único de email sin distinguir mayúsculas (`lower(email)`) | El SQL lo tenía así, pero la migración `init` lo creó sobre `email` tal cual. El repositorio ya busca sin distinguir mayúsculas, así que hoy podrían existir `Ana@…` y `ana@…` a la vez. | 3.A |
+| `location_id ON DELETE SET NULL` → `RESTRICT` | Si se borra una ubicación con paquetes guardados, se perdería dónde están. | Cuando se toque `packages` |
+| `microsoft_id` (oid) + `microsoft_tenant_id` (tid), únicos en pareja | Vincular la cuenta de Microsoft con el usuario existente. | 5.A (opcional) |
+
+## 4. API (`/api/v1`)
 
 | Método | Ruta | Quién | Para qué |
 |---|---|---|---|
-| GET | `/auth/config` | público | Dice al front el modo (`mock` o `microsoft`) y, si es Microsoft, el client id y tenant id |
-| GET | `/auth/me` | recepción/admin | Usuario actual (el de demo en modo `mock`) |
-| POST | `/auth/mock-login` | público | **Solo `AUTH_MODE=mock`.** Simula el login y devuelve el usuario de demo. Sin token ni contraseña. |
-| POST | `/auth/microsoft` | público | Modo `microsoft`: valida el `id_token` y devuelve el JWT de la app. En modo `mock` responde 501. (ver 5) |
+| POST | `/auth/login` | público | Email + contraseña → `{ token }`. **Desde el sprint 3.** |
+| GET | `/auth/me` | recepción/admin | Usuario actual |
+| GET | `/auth/config` | público | Modo de auth (`local` o `microsoft`), para que el front sepa qué botón mostrar |
+| POST | `/auth/mock-login` | público | **Solo hasta el sprint 3**, se elimina con el login real |
+| GET | `/auth/microsoft`, `/auth/microsoft/callback` · POST `/auth/microsoft/exchange` | público | **Solo sprint 5 (opcional)**, ver `MSAL-auth-integration.md` |
 | POST | `/packages` | recepción | Recibir paquete, generar el código de recogida y enviar email |
-| GET | `/packages?status=&owner=&page=&sort=` | recepción | Listado con filtros y paginación |
+| GET | `/packages?status=&owner=&search=&page=&sort=` | recepción | Listado con filtros y paginación (`search` recibe el id numérico) |
 | GET | `/packages/:id` y `/packages/:id/events` | recepción | Detalle e historial |
-| POST | `/packages/verify-code` | recepción | Recibe solo el código, devuelve el paquete (`P-id`) y su ubicación, y lo marca entregado |
+| POST | `/packages/verify-code` | recepción | Recibe solo el código, devuelve id + nombre del destinatario y lo marca entregado |
 | POST | `/packages/:id/revert` | recepción | Deshacer entrega |
-| POST | `/packages/:id/reprint-label` | recepción | Reimprimir (genera evento) |
 | POST | `/packages/:id/resend-notification` | recepción | Reenviar email con código nuevo |
 | PATCH | `/packages/:id` | recepción | Corregir ubicación o estado (genera evento) |
 | GET | `/locations` | recepción | Ubicaciones |
-| GET / POST | `/users` | recepción / admin | Buscar destinatario / crear o importar |
+| GET / POST | `/users` | recepción / admin | Buscar destinatario / crear o importar destinatarios |
 
-No hay `DELETE`.
+No hay `DELETE` ni `/auth/register`. Las respuestas usan siempre el `id` normal.
 
 ---
 
@@ -135,104 +144,93 @@ Reglas:
 - Para evitar conflictos en el front: una pantalla = un archivo HTML/JS. `api.js` y los estilos base se crean en el bloque 1.C y se tocan con PR pequeños.
 
 ### Sprint 1 · Base (4-5 dic)
-**Meta:** app desplegada (aunque vacía) y pantalla de entrada simulada funcionando (flag `AUTH_MODE=mock`).
+**Meta:** app desplegada (aunque vacía), back con `AUTH_MODE=mock` y pantalla de login lista contra el contrato.
 Al empezar, los tres juntos: **contrato de la API** (endpoints + JSON de ejemplo) y **escribir a IT por el registro en Entra ID**.
 
 | Bloque | Tareas | Asignado a |
 |---|---|---|
 | **1.A** | **B** Esqueleto del back (estructura de `academia-api`, `docker-compose`, config con `AUTH_MODE`, error handler, rate limit) + **capa de auth con flag**: interfaz `AuthProvider`, proveedor `mock` (inyecta el usuario de demo), proveedor `microsoft` vacío (501), `requireAuth`, `requireRole`, `GET /auth/config`, `GET /auth/me` y `POST /auth/mock-login` | |
 | **1.B** | **B+Infra** `schema.prisma` con los cambios de la sección 3, migración y seed (1 usuario de demo recepción + admin, 3-4 destinatarios **ficticios**, ubicaciones) + despliegue vacío en Render + Neon para tener la URL pública | |
-| **1.C** | **F** Esqueleto del front (layout, estilos base, `api.js` que añade el token solo si existe), mockups de las pantallas y **pantalla "Entrar con Microsoft" simulada** (`auth.js` lee `/auth/config`, guarda la sesión de demo, protege las rutas y muestra un aviso "MODO DEMO") | |
+| **1.C** | **F** Esqueleto del front (layout, estilos base, `api.js`), mockups de las pantallas y **pantalla de login real**: formulario email + contraseña contra `POST /auth/login` → `{ token }`. `api.js` guarda el token en un único sitio y añade `Authorization: Bearer`; un 401 devuelve al login; botón de cerrar sesión y pantallas protegidas. Hasta el sprint 3 usa respuestas falsas (no llama a `mock-login`) | |
 
-### Sprint 2 · Alta de paquete y etiqueta (6-7 dic)
-**Meta:** recepción da de alta un paquete y sale la etiqueta. Depende del sprint 1.
+### Sprint 2 · Alta de paquete (6-7 dic)
+**Meta:** recepción da de alta un paquete y obtiene su `P-<id>` para escribirlo en el paquete. Depende del sprint 1.
 
 | Bloque | Tareas | Asignado a |
 |---|---|---|
-| **2.A** | **B** `POST /packages` (ubicación, transacción, evento `received`, campo `code` = `P-` + id) y `GET /packages/:id` | |
+| **2.A** | **B** `POST /packages` (ubicación, transacción, evento `received`, devuelve el `id` normal) y `GET /packages/:id` | |
 | **2.B** | **B+F** `GET /users?search` y `GET /locations`, con el buscador de destinatario y el selector de ubicación + GitHub Actions (typecheck + tests) | |
-| **2.C** | **F** Formulario de alta de paquete y **etiqueta imprimible** (`@page`, QR, `window.print()`) | |
+| **2.C** | **F** Formulario de alta de paquete y **confirmación del alta**, que muestra `P-<id>` en grande y el nombre del destinatario para que recepción lo escriba a mano en el paquete (sin impresión ni QR). Todas las peticiones con el token | |
 
-### Sprint 3 · Aviso y entrega (8-9 dic)
-**Meta:** el destinatario recibe el email con el código y recepción entrega el paquete con él.
+### Sprint 3 · Login real, aviso y entrega (8-9 dic)
+**Meta:** login real sin mocks, el destinatario recibe el email con el código y recepción entrega el paquete con él.
 
 | Bloque | Tareas | Asignado a |
 |---|---|---|
-| **3.A** | **B** `pickup_codes` (número aleatorio con `crypto.randomInt`, único entre los activos, HMAC, caducidad, un solo uso, creado dentro del alta) + `POST /packages/verify-code` (busca por código, comprueba caducidad y uso, marca `delivered` y registra el evento) | |
-| **3.B** | **B+F** Módulo `notifications` (interfaz de canal, email con Nodemailer, envío asíncrono tras el commit, `resend-notification`) + plantilla HTML del email con QR | |
-| **3.C** | **F+B** Pantalla de entrega (teclear o escanear el código) + `revert` y botón "deshacer" | |
+| **3.A** | **B** **Auth real:** proveedor JWT para `requireAuth` (verifica el JWT propio HS256 de 15 min con `sub` = id y `role`; recarga el usuario de la BD para completar `AuthPayload` y comprobar `active`); emisión del JWT en un único servicio, que reutilizará Microsoft; `POST /auth/login` con Argon2id y `DUMMY_HASH` (respuesta genérica "credenciales inválidas"; `"!"` no es un hash válido, así que se sustituye por `DUMMY_HASH` antes de verificar); seed con contraseñas hasheadas para el personal ficticio. **Se elimina el mock:** proveedor `mock`, `POST /auth/mock-login` y `DEMO_USER_EMAIL` (`roleOf` vive hoy en `mock.provider.ts`: moverlo a un sitio compartido). `AUTH_MODE` pasa a `local \| microsoft` y solo decide qué rutas de login se montan; `requireAuth` usa siempre el proveedor JWT. Se añade `JWT_SECRET` y `GET /auth/config` devuelve solo el modo. Índice de email con `lower(email)` (sección 3). Pendiente del esqueleto: helmet, cors (solo desarrollo) y `express.static` para servir `static/`. Conectar el login de 1.C al back real | |
+| **3.B** | **B+F** `pickup_codes` (6 dígitos con `crypto.randomInt`, único entre los activos, HMAC, caducidad, un solo uso, creado dentro del alta) + módulo de notificaciones (email con Nodemailer, envío asíncrono tras el commit, `resend-notification`) + plantilla del email, que contiene solo el código | |
+| **3.C** | **B+F** `POST /packages/verify-code` (busca por código, comprueba caducidad y uso, marca `delivered`, registra el evento y devuelve id + nombre del destinatario, con rate limit propio) + pantalla de entrega (teclear el código, muestra `P-<id>` y el nombre) | |
 
 ### Sprint 4 · Consulta, trazabilidad y demo (10-11 dic)
-**Meta:** MVP completo en modo demo. **El 11 es el control online con demo.**
+**Meta:** MVP completo. **El 11 es el control online con demo.**
 
 | Bloque | Tareas | Asignado a |
 |---|---|---|
 | **4.A** | **B+F** `GET /packages` con filtros, orden y paginación + pantalla de listado | |
-| **4.B** | **B+F** `GET /packages/:id/events` + vista de detalle con historial y estado del aviso (con botón "reenviar") | |
-| **4.C** | **B+F** `POST /users` (solo admin) y pantalla de alta/importación de destinatarios + `reprint-label` y `PATCH /packages/:id` con sus botones | |
+| **4.B** | **B+F** `GET /packages/:id/events` + vista de detalle con historial y estado del aviso (con botón "reenviar") + `POST /packages/:id/revert` y botón "deshacer" | |
+| **4.C** | **B+F** `POST /users` (solo admin) y pantalla de alta/importación de destinatarios + `PATCH /packages/:id` (corregir ubicación o estado) con su botón | |
 
-Los tres juntos, antes del control: probar el flujo completo (alta → email → entrega) y dejar datos de demo en el seed.
+Los tres juntos, antes del control: probar el flujo completo (login → alta → email → entrega) y dejar datos de demo en el seed.
 
 ### Sprint 5 · Cierre (12-13 dic)
-**Meta:** activar el login con Microsoft si hay tiempo (cambiando el flag), y sobre todo slides y ensayo. **El código se congela el 13.** Defensa el 14 a las 15:00.
+**Meta:** slides y ensayo; Microsoft solo si el proyecto va a producción y hay tiempo. **El código se congela el 13.** Defensa el 14 a las 15:00.
 
 | Bloque | Tareas | Asignado a |
 |---|---|---|
-| **5.A** | **B** Rellenar `microsoft.provider` (ver abajo): validar el `id_token`, emitir el JWT y verificarlo en `requireAuth` | |
-| **5.B** | **Infra+test** Variables `AUTH_MODE`, `MS_TENANT_ID`, `MS_CLIENT_ID` y `JWT_SECRET` en un entorno de prueba, test con un token falso y despliegue final | |
-| **5.C** | **F** Rellenar `loginWithMicrosoft()` (MSAL.js) + guion de la demo | |
+| **5.A** | **B** *(opcional)* Integración Microsoft según `MSAL-auth-integration.md`: MSAL Node en el back (flujo de app web confidencial), callback, `exchange`, migración `oid`/`tid` y emisión del **mismo JWT** que el login local. Sustituye al `microsoft.provider.ts` que hoy responde 501 | |
+| **5.B** | **Infra+test** *(opcional)* Variables `MICROSOFT_*` en un entorno de prueba, tests de la integración y despliegue final | |
+| **5.C** | **F** *(opcional)* Botón "Entrar con Microsoft" (enlace a `/api/v1/auth/microsoft`) y página de finalización que llama a `exchange` + guion de la demo | |
 
 Los tres juntos: slides (5-7 min) y ensayo.
-Si IT no ha respondido, la demo ya funciona en modo `mock` y los bloques 5.A y 5.B se convierten en pulido y corrección de errores.
+Si no se hace Microsoft, los bloques 5.A, 5.B y 5.C se convierten en pulido y corrección de errores.
 
-### Login con Microsoft: preparado pero desactivado
+### Autenticación por fases
 
-Todo el código se escribe ya pensando en Microsoft, pero el flag `AUTH_MODE` (por defecto `mock`) decide qué se usa. Cambiar a Microsoft es **rellenar dos huecos**, sin tocar el resto de la app: ni los servicios, ni `requireRole`, ni las pantallas, porque todos solo leen `req.user` (back) o la sesión de `auth.js` (front).
-
-| Pieza | `AUTH_MODE=mock` (por defecto) | `AUTH_MODE=microsoft` |
+| Fase | Back | Front |
 |---|---|---|
-| `requireAuth` (back) | Inyecta el usuario de demo (`DEMO_USER_EMAIL`, buscado en `users`) | Verifica el JWT de la app |
-| `GET /auth/config` | `{ mode: "mock" }` | `{ mode: "microsoft", clientId, tenantId }` |
-| `POST /auth/mock-login` | Devuelve el usuario de demo | No existe (404) |
-| `POST /auth/microsoft` | 501 "no activado" (**hueco 1**) | Valida el `id_token` con `jose` y emite el JWT |
-| Botón del front | Entra directo, sin token | Llama a `loginWithMicrosoft()` (**hueco 2**) |
-| Variables de entorno | No se exige ninguna `MS_*` (validación con zod condicional, para que no falle al arrancar) | `MS_TENANT_ID`, `MS_CLIENT_ID` y `JWT_SECRET` obligatorias |
+| Sprints 1-2 | `AUTH_MODE=mock` (ya hecho en 1.A): `requireAuth` inyecta el usuario de demo | Login real contra el contrato, con respuestas falsas |
+| Sprint 3 en adelante | `AUTH_MODE=local`: JWT propio + Argon2id, usuarios del seed. Sin mocks | Login conectado al back real |
+| Sprint 5 / producción (opcional) | `AUTH_MODE=microsoft`: Microsoft verifica la identidad, el back emite el mismo JWT y `POST /auth/login` deja de montarse | Botón "Entrar con Microsoft" en lugar del formulario |
 
-Estructura sugerida en el back:
+- Cambiar de fase **no toca servicios, rutas de negocio ni `requireRole`**: todos leen solo `req.user`, que siempre tiene la forma `AuthPayload`.
+- `MSAL-auth-integration.md` está adaptada a este repo (sin registro, roles reception/admin, `backend/src/auth/`, `AUTH_MODE` como flag).
+- **Dependencia externa:** IT de EDEM tiene que registrar la app en Entra ID (client id, tenant id, client secret y la URI de callback del back). **Pedirlo pronto**, porque no depende de nosotros.
 
-```
-src/auth/
-├─ auth-provider.ts      # interfaz AuthProvider { authenticate(req): Promise<AuthPayload> }
-├─ mock.provider.ts      # devuelve el usuario de demo
-├─ microsoft.provider.ts # hueco 1: de momento lanza NotImplementedError (501)
-└─ index.ts              # export const authProvider = config.AUTH_MODE === 'microsoft' ? microsoftProvider : mockProvider
-```
-
-Y en el front, `auth.js` pregunta a `/auth/config` el modo (**el servidor es la única fuente de verdad, no se duplica el flag en el front**) y carga MSAL.js de forma diferida solo en modo `microsoft`, así que en modo demo no hay librería que pueda fallar.
-
-**Lo que hace el hueco 1 (5.A):** valida el `id_token` con `jose` (firma contra las claves públicas de Entra, `iss` = tenant de EDEM, `aud` = client id). Busca en `users` por email, que ya es único. **Si no existe, está inactivo o no es de recepción, devuelve 403**: tener cuenta EDEM no basta para entrar. Si es correcto, emite el JWT de la app.
-
-**Lo que hace el hueco 2 (5.C):** MSAL.js abre el login con la cuenta EDEM, obtiene el `id_token` y lo envía a `POST /auth/microsoft`.
-
-**Dependencia externa:** IT de EDEM tiene que registrar la app en Entra ID (client id, tenant id y redirect URI, que será la URL desplegada en el sprint 1). **Pedirlo el primer día** aunque no sea urgente, porque no depende de nosotros.
-
-**Ojo con el modo demo desplegado:** sin auth, **cualquiera con la URL puede operar la app** y disparar emails. Medidas baratas:
+**Ojo con la demo desplegada en los sprints 1-2:** con `AUTH_MODE=mock` **cualquiera con la URL puede operar la app**. Medidas:
 - Usar solo **datos ficticios** en el seed (y emails que sean vuestros), nunca alumnos o emprendedores reales.
-- El rate limit del back se mantiene también en modo `mock`.
-- Aviso "MODO DEMO" visible en el front y un `console.warn` al arrancar el back con `AUTH_MODE=mock`.
+- El rate limit del back se mantiene siempre.
 - No compartir la URL fuera del equipo y el tutor.
 
 ---
 
 ## 6. Puntos a decidir y recomendaciones
 
-1. **El código identifica el paquete, así que la protección es el rate limit.** Como el destinatario dice solo el número, no hay `:id` y no se pueden contar intentos fallidos por paquete. Consecuencias: el código tiene que ser **único entre los activos** (si `randomInt` repite, se genera otro) y el endpoint `verify-code` necesita un **rate limit propio y estricto** (por ejemplo 10 por minuto por IP). Con 6 dígitos y 50 paquetes activos, una persona adivinando acierta una de cada 20.000 veces, y con ese límite le llevaría más de un día seguido. Con 8 dígitos es mucho más difícil; es una constante fácil de cambiar. En modo `mock` el endpoint es público, así que el rate limit es lo único que lo protege.
-2. **Cómo guardar y generar el código**: usar `crypto.randomInt` (no `Math.random`, que es predecible). No se puede usar argon2 porque hay que buscar por el código y su hash cambia en cada cálculo. Se guarda un **HMAC con un secreto del servidor**: es determinista, se puede indexar para buscar, y si se filtra la BD no revela los números.
-3. **Caducidad del código vs. paquetes que se quedan semanas**: si caduca a los 7 días, el botón "reenviar" genera un código nuevo (con evento). Sin esto un paquete podría quedar sin poder entregarse.
-4. **Email**: en desarrollo usar Ethereal o Mailtrap (no envía de verdad). Resend sin dominio verificado solo envía a tu propio correo, así que para la demo con destinatarios reales es mejor SMTP (Gmail con contraseña de aplicación) salvo que IT dé un dominio.
+1. **El código identifica el paquete, así que hace falta rate limit.** Como el destinatario dice solo el número, no hay `:id` y no se pueden contar intentos fallidos por paquete. El código tiene que ser **único entre los activos** (si `randomInt` repite, se genera otro) y `verify-code` necesita un **rate limit propio y estricto** (por ejemplo 10 por minuto por IP). Con 6 dígitos y 50 paquetes activos, una persona adivinando acierta una de cada 20.000 veces. Desde el sprint 3 el endpoint además exige login.
+2. **Cómo guardar y generar el código:** `crypto.randomInt` (no `Math.random`, que es predecible), rellenando a 6 dígitos (`000123` es válido). No se puede usar Argon2 porque hay que buscar por el código y su hash cambia en cada cálculo. Se guarda un **HMAC con un secreto del servidor**: es determinista, se puede indexar y, si se filtra la BD, no revela los números.
+3. **Caducidad del código vs. paquetes que se quedan semanas:** si caduca a los 7 días, el botón "reenviar" genera un código nuevo (con evento) e invalida el anterior. Sin esto un paquete podría quedar sin poder entregarse.
+4. **Email:** en desarrollo usar Ethereal o Mailtrap (no envían de verdad). Resend sin dominio verificado solo envía a tu propio correo, así que para la demo con destinatarios reales es mejor SMTP (Gmail con contraseña de aplicación) salvo que IT dé un dominio.
 5. **Servir el front desde Express** (`express.static`): un único servicio que desplegar, sin problemas de CORS en la demo. CORS solo hace falta en desarrollo.
-6. **Idioma de la API**: el md usa `/paquetes` y el SQL está en inglés. Hay que elegir uno; aquí se propone inglés.
-7. **Persona de contacto (UPC)**: la defensa pide una única persona que hable con el tutor y suba el material a Campus. Hay que nombrarla.
-8. **Pendientes de preguntar**: ¿recepción tiene impresora de etiquetas (Brother QL / Zebra) o solo normal? Eso fija el tamaño de `@page`. Y el registro en Entra ID con IT (ver "Login con Microsoft: preparado pero desactivado"), que conviene pedir hoy aunque no sea urgente.
-9. **Quién puede entrar con Microsoft** (cuando se active): que un correo sea de EDEM no debe dar acceso. Solo entran los usuarios que ya existen en `users` con rol recepción/admin; el resto recibe 403. Los admin los dan de alta (o los importan) antes.
-10. **Alcance**: mantener el MVP del md (alta + etiqueta, email, entrega por código, historial, pendientes). Login Microsoft, foto, recordatorios y métricas, solo si sobra tiempo. Si el tiempo aprieta, lo primero que se recorta es Microsoft, no el flujo de paquetes.
+6. **Por confirmar — `verify-code` en uno o dos pasos:** tal como está, una llamada devuelve la info y marca el paquete entregado (con "deshacer"). La alternativa es buscar primero y pulsar "Confirmar entrega" después.
+7. **Por decidir — quién es recepción:** hoy el rol se deduce de `type = staff`, así que cualquier persona de plantilla cuenta como recepción aunque solo reciba paquetes (el seed tiene un destinatario `staff`, Pablo Vidal, que sería recepción). Con login local lo frena no tener contraseña, pero con Microsoft entraría cualquiera de plantilla. Antes del sprint 5 conviene un rol explícito (columna `role` o `is_reception`).
+8. **Por confirmar — qué ve recepción al teclear el código:** número de paquete y nombre del destinatario. ¿Mostrar también la ubicación?
+9. **Por decidir (solo si se hace Microsoft) — vincular la cuenta de Microsoft con el usuario existente:** no hay registro, y tener cuenta EDEM no basta para entrar. Solo entran usuarios que ya existen en `users`, activos y con rol recepción/admin; el resto recibe 403. Falta decidir cómo se guarda su `(tid, oid)` la primera vez (ver `MSAL-auth-integration.md`, sección 10.3).
+10. **Persona de contacto (UPC):** la defensa pide una única persona que hable con el tutor y suba el material a Campus. Hay que nombrarla.
+11. **Alcance:** mantener el MVP (login, alta, email, entrega por código, historial, pendientes). Microsoft solo si sobra tiempo; si el tiempo aprieta, es lo primero que se recorta, no el flujo de paquetes.
+
+---
+
+## 7. Líneas futuras
+
+- **Etiquetas impresas:** de momento recepción escribe `P-<id>` a mano. Más adelante, etiqueta imprimible (`@page` según la impresora: de etiquetas tipo Brother QL / Zebra o normal), con `window.print()`, botón de reimprimir y su evento. QR opcional.
+- **Login con Microsoft** si el proyecto pasa a producción (sprint 5 o después).
+- Foto del paquete, recordatorios a los destinatarios y métricas.
