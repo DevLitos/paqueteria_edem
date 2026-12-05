@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express'
 import { z } from 'zod'
-import { Prisma } from '../../generated/prisma/client.js'
+import { Prisma } from '../../../generated/prisma/client.js'
 import { AppError } from '../errors/app-error.js'
 
 // Middleware de error: Express lo reconoce por tener 4 parámetros.

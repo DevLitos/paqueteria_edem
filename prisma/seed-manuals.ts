@@ -17,10 +17,11 @@ type SeedUser = {
   isAdmin: boolean;
 };
 
+// Tiene que coincidir con DEMO_USER_EMAIL (config.ts y .env.example), si no requireAuth da 401.
 const demoUser: SeedUser = {
   firstName: "Recepción",
   lastName: "Demo",
-  email: "recepcion.demo@example.com",
+  email: "recepcion@paqueteria.local",
   type: UserType.staff,
   phone: null,
   isAdmin: true,
@@ -30,7 +31,7 @@ const recipients: SeedUser[] = [
   { firstName: "Lucía", lastName: "Martín", email: "lucia.martin@example.com", type: UserType.student, phone: "+34600000001", isAdmin: false },
   { firstName: "Javier", lastName: "Soler", email: "javier.soler@example.com", type: UserType.student, phone: "+34600000002", isAdmin: false },
   { firstName: "Marta", lastName: "Ibáñez", email: "marta.ibanez@example.com", type: UserType.entrepreneur, phone: "+34600000003", isAdmin: false },
-  { firstName: "Pablo", lastName: "Vidal", email: "pablo.gomez@example.com", type: UserType.staff, phone: null, isAdmin: false },
+  { firstName: "Pablo", lastName: "Vidal", email: "pablo.vidal@example.com", type: UserType.staff, phone: null, isAdmin: false },
 ];
 
 const locationCodes = ["A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "SUELO"];
