@@ -1,0 +1,24 @@
+import express from 'express'
+import { rateLimit } from 'express-rate-limit'
+import { errorHandler } from './middlewares/error-handler.js'
+import { authRouter } from './routes/auth.routes.js'
+
+// Se exporta sin arrancar: server.ts hace listen() y los tests la usan directamente.
+export const app = express()
+
+app.use(express.json()) // interpreta el body JSON; un JSON roto lo traduce el errorHandler
+
+// Rate limit general: 100 peticiones por IP cada 15 minutos. Activo también con AUTH_MODE=mock.
+app.use(
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 100,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Too many requests, please try again later' },
+  }),
+)
+
+app.use('/api/v1/auth', authRouter)
+
+app.use(errorHandler) // siempre el último: recoge los errores de todo lo anterior
