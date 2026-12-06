@@ -234,3 +234,9 @@ Si no se hace Microsoft, los bloques 5.A, 5.B y 5.C se convierten en pulido y co
 - **Etiquetas impresas:** de momento recepción escribe `P-<id>` a mano. Más adelante, etiqueta imprimible (`@page` según la impresora: de etiquetas tipo Brother QL / Zebra o normal), con `window.print()`, botón de reimprimir y su evento. QR opcional.
 - **Login con Microsoft** si el proyecto pasa a producción (sprint 5 o después).
 - Foto del paquete, recordatorios a los destinatarios y métricas.
+- **Quitar los roles (propuesta, pendiente de hablar con el equipo):** solo recepción usa la app web y los destinatarios nunca inician sesión, así que `reception` / `admin` / `recipient` no aportan nada. Lo que habría que cambiar:
+  - **BD:** columna booleana en `users` para saber quién puede entrar (`can_login`, nombre por decidir), con migración y marcada en el seed para el personal de recepción. `is_admin` se eliminaría si no se usa. `type` se queda, porque describe al destinatario. Esto resuelve el punto 7 de la sección 6.
+  - **Auth (bloque 3.A):** quitar `requireRole`, `UserRole` y `roleOf`; `AuthPayload` sin `role` y JWT con solo `sub`. `requireAuth` comprueba que el usuario existe, está `active` y tiene `can_login`.
+  - **Rutas:** quitar `requireRole(...)` (hoy en `GET /auth/me`) y el "solo admin" de `POST /users`, que podría hacerlo cualquier usuario autenticado (por confirmar).
+  - **Microsoft:** la regla de acceso pasa a "existe, está activo y tiene `can_login`; si no, 403".
+  - **Documentación:** columna "Quién" de la tabla de la API, sección 3, puntos 7 y 9 de la sección 6, bloque 4.C y las secciones 1, 10, 11 y 14 de `MSAL-auth-integration.md`.
