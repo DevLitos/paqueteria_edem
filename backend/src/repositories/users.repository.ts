@@ -19,6 +19,29 @@ export const usersRepository = {
       },
     }),
 
+  search: (words: string[], limit?: number) =>
+    prisma.user.findMany({
+      where: {
+        active: true,
+        AND: words.map(word => ({
+          OR: [
+            { firstName: { contains: word, mode: 'insensitive' as const } },
+            { lastName: { contains: word, mode: 'insensitive' as const } },
+            { email: { contains: word, mode: 'insensitive' as const } },
+          ],
+        })),
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        type: true,
+      },
+      orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+      take: limit,
+    }),
+
   findById: (id: number) =>
     prisma.user.findUnique({
       where: { id },
