@@ -1,3 +1,4 @@
+import path from 'node:path'
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { errorHandler } from './middlewares/error-handler.js'
@@ -6,6 +7,10 @@ import { packagesRouter } from './routes/packages.routes.js'
 
 // Se exporta sin arrancar: server.ts hace listen() y los tests la usan directamente.
 export const app = express()
+
+// Front estático (static/ en la raíz del repo), mismo origen que la API: no hace falta CORS.
+// Va antes del rate limit para que cargar HTML, CSS y JS no gaste el cupo de la API.
+app.use(express.static(path.resolve(import.meta.dirname, '../../static')))
 
 app.use(express.json()) // interpreta el body JSON; un JSON roto lo traduce el errorHandler
 

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Paquetería EDEM | Recibir paquete</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <p class="app-header__brand">Paquetería EDEM</p>
+      <nav class="app-header__nav" aria-label="Principal">
+        <a class="app-header__link" href="receive.html" aria-current="page">Recibir paquete</a>
+      </nav>
+      <div class="app-header__session">
+        <span class="app-header__user" data-user-name></span>
+        <button class="button" type="button" data-action="logout">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <main class="page">
+      <p class="banner banner--error" role="alert" data-shell-error hidden></p>
+
+      <h1 class="page__title">Recibir paquete</h1>
+
+      <form class="card form" data-package-form>
+        <!--
+          FALTA DEL BACK: GET /users?search y GET /locations (bloque 2.B).
+          Hasta que existan se teclean los ids a mano. El buscador de destinatario y el
+          selector de ubicación (2.B) sustituirán a estos dos campos, con el mismo name.
+        -->
+        <div class="form__row">
+          <div class="field">
+            <label class="field__label" for="owner-id">Destinatario (id)</label>
+            <input
+              class="field__input"
+              id="owner-id"
+              name="ownerId"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              step="1"
+              required
+              aria-describedby="owner-id-hint"
+            />
+            <p class="field__hint" id="owner-id-hint">Id del usuario que recibe el paquete.</p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="location-id">Ubicación (id)</label>
+            <input
+              class="field__input"
+              id="location-id"
+              name="locationId"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              step="1"
+              required
+              aria-describedby="location-id-hint"
+            />
+            <p class="field__hint" id="location-id-hint">Id de la estantería donde se guarda.</p>
+          </div>
+        </div>
+
+        <div class="form__row">
+          <label class="field">
+            <span class="field__label">
+              Remitente <span class="field__optional">(opcional)</span>
+            </span>
+            <input class="field__input" name="sender" type="text" maxlength="150" autocomplete="off" />
+          </label>
+
+          <label class="field">
+            <span class="field__label">
+              Nº de seguimiento <span class="field__optional">(opcional)</span>
+            </span>
+            <input
+              class="field__input"
+              name="trackingCode"
+              type="text"
+              maxlength="60"
+              autocomplete="off"
+            />
+          </label>
+        </div>
+
+        <p class="banner banner--error" role="alert" data-form-error hidden></p>
+
+        <div class="form__actions">
+          <button
+            class="button button--primary"
+            type="submit"
+            data-submit
+            data-pending-label="Registrando…"
+          >
+            Registrar paquete
+          </button>
+        </div>
+      </form>
+
+      <section class="card package-result" aria-labelledby="result-title" data-result hidden>
+        <h2 class="card__title" id="result-title" tabindex="-1" data-result-title>
+          Paquete registrado
+        </h2>
+        <p class="package-result__code" data-field="code"></p>
+        <dl class="package-result__details">
+          <dt class="package-result__term">Destinatario</dt>
+          <dd class="package-result__value" data-field="owner"></dd>
+          <dt class="package-result__term">Ubicación</dt>
+          <dd class="package-result__value" data-field="location"></dd>
+        </dl>
+        <p class="package-result__hint">
+          Escribe este número en el paquete y guárdalo en su ubicación.
+        </p>
+        <div class="form__actions">
+          <button class="button button--primary" type="button" data-action="new-package">
+            Registrar otro paquete
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="js/pages/receive.js"></script>
+  </body>
+</html>
