@@ -18,4 +18,10 @@ export const usersRepository = {
         active: true,
       },
     }),
+
+  findById: (id: number) =>
+    prisma.user.findUnique({
+      where: { id },
+      select: { id: true },
+    }),
 }

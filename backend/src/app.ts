@@ -2,6 +2,7 @@ import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { errorHandler } from './middlewares/error-handler.js'
 import { authRouter } from './routes/auth.routes.js'
+import { packagesRouter } from './routes/packages.routes.js'
 
 // Se exporta sin arrancar: server.ts hace listen() y los tests la usan directamente.
 export const app = express()
@@ -20,5 +21,6 @@ app.use(
 )
 
 app.use('/api/v1/auth', authRouter)
+app.use('/api/v1/packages', packagesRouter)
 
 app.use(errorHandler) // siempre el último: recoge los errores de todo lo anterior
