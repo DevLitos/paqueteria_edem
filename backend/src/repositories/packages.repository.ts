@@ -1,4 +1,5 @@
 import { prisma } from '../db.js'
+import type { CreatePackageInput } from '../schemas/packages.schema.js'
 
 // Qué datos devuelve la API de un paquete: el paquete + resumen del destinatario y la ubicación
 // (sin password_hash ni otros campos internos de users).
@@ -9,13 +10,8 @@ const packageInclude = {
   location: { select: { id: true, code: true } },
 } as const
 
-interface CreateReceivedData {
-  ownerId: number
-  locationId: number
-  trackingCode?: string | undefined
-  sender?: string | undefined
-  receptorId: number // usuario de recepción que registra el alta (req.user)
-}
+// Datos del alta (los del esquema zod) + el usuario de recepción que lo registra (req.user).
+type CreateReceivedData = CreatePackageInput & { receptorId: number }
 
 export const packagesRepository = {
   // Paquete por id o null si no existe.

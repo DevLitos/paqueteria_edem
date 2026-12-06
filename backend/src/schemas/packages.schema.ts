@@ -12,3 +12,6 @@ export const createPackageSchema = z.object({
 export const packageIdParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 })
+
+// Tipo del body del alta, derivado del esquema.
+export type CreatePackageInput = z.infer<typeof createPackageSchema>
