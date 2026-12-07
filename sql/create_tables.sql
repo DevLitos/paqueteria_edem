@@ -25,7 +25,6 @@ CREATE TABLE locations (
 
 CREATE TABLE packages (
     id                  INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    tracking_code       VARCHAR(60),
     sender              VARCHAR(150),
     owner_id            INT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     personal_receptor_id INT          REFERENCES users(id) ON DELETE RESTRICT,
@@ -50,5 +49,4 @@ CREATE TABLE email_notifications (
 -- CREATE INDEX ix_packages_owner    ON packages (owner_id);
 -- CREATE INDEX ix_packages_status   ON packages (status);
 -- CREATE INDEX ix_packages_location ON packages (location_id);
--- CREATE INDEX ix_packages_tracking ON packages (tracking_code);
 

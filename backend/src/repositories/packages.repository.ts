@@ -25,7 +25,6 @@ export const packagesRepository = {
       data: {
         ownerId: data.ownerId,
         locationId: data.locationId,
-        trackingCode: data.trackingCode ?? null,
         sender: data.sender ?? null,
         personalReceptorId: data.receptorId,
         // status = stored y received_at = now() los pone la BD por defecto

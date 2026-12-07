@@ -38,7 +38,8 @@ model User {
   passwordHash String   @map("password_hash") @db.VarChar(255)
   type         UserType
   phone        String?  @db.VarChar(20)
-  isAdmin      Boolean  @default(false) @map("is_admin")
+  // Único rol de la app: solo quien tiene is_reception puede entrar. Los destinatarios, false.
+  isReception  Boolean  @default(false) @map("is_reception")
   active       Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -60,7 +61,6 @@ model Location {
 
 model Package {
   id                    Int           @id @default(autoincrement())
-  trackingCode          String?       @map("tracking_code") @db.VarChar(60)
   sender                String?       @db.VarChar(150)
   ownerId               Int           @map("owner_id")
   personalReceptorId    Int?          @map("personal_receptor_id")

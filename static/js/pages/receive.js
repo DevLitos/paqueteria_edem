@@ -100,7 +100,6 @@ function readPackageData() {
   return {
     ownerId: Number(data.ownerId),
     locationId: Number(data.locationId),
-    trackingCode: readOptionalText(data.trackingCode),
     sender: readOptionalText(data.sender),
   }
 }

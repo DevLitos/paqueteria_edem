@@ -4,7 +4,6 @@ import { z } from 'zod'
 export const createPackageSchema = z.object({
   ownerId: z.number().int().positive(), // destinatario (debe existir en users)
   locationId: z.number().int().positive(), // dónde se guarda (debe existir en locations)
-  trackingCode: z.string().trim().min(1).max(60).optional(), // nº de seguimiento del transportista
   sender: z.string().trim().min(1).max(150).optional(), // remitente
 })
 
