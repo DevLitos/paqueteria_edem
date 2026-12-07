@@ -18,34 +18,18 @@ export const packagesRepository = {
   findById: (id: number) =>
     prisma.package.findUnique({ where: { id }, include: packageInclude }),
 
-  // TRANSACCIÓN: crea el paquete y su evento "received" como una sola operación.
-  // Si falla cualquiera de los dos pasos, Prisma deshace todo (no queda un paquete sin
-  // historial ni un evento sin paquete). `tx` es el cliente que participa en la transacción.
-  createWithReceivedEvent: (data: CreateReceivedData) =>
-    prisma.$transaction(async tx => {
-      const created = await tx.package.create({
-        data: {
-          ownerId: data.ownerId,
-          locationId: data.locationId,
-          trackingCode: data.trackingCode ?? null,
-          sender: data.sender ?? null,
-          personalReceptorId: data.receptorId,
-          // status = stored y received_at = now() los pone la BD por defecto
-        },
-      })
-
-      await tx.packageEvent.create({
-        data: {
-          packageId: created.id,
-          type: 'received',
-          userId: data.receptorId,
-          detail: { locationId: data.locationId, ownerId: data.ownerId },
-        },
-      })
-
-      return tx.package.findUniqueOrThrow({
-        where: { id: created.id },
-        include: packageInclude,
-      })
+  // Crea el paquete. Quién lo recibió y cuándo queda en el propio paquete
+  // (personal_receptor_id y received_at): no hay tabla de eventos.
+  create: (data: CreateReceivedData) =>
+    prisma.package.create({
+      data: {
+        ownerId: data.ownerId,
+        locationId: data.locationId,
+        trackingCode: data.trackingCode ?? null,
+        sender: data.sender ?? null,
+        personalReceptorId: data.receptorId,
+        // status = stored y received_at = now() los pone la BD por defecto
+      },
+      include: packageInclude,
     }),
 }

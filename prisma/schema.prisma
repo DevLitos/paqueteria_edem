@@ -22,12 +22,6 @@ enum PackageStatus {
   @@map("package_status")
 }
 
-enum PackageEventType {
-  received
-
-  @@map("package_event_type")
-}
-
 enum EmailNotificationStatus {
   pending
   sent
@@ -52,7 +46,6 @@ model User {
   ownedPackages     Package[] @relation("PackageOwner")
   receivedPackages  Package[] @relation("PackageReceptor")
   deliveredPackages Package[] @relation("PackageDeliveredBy")
-  packageEvents     PackageEvent[]
 
   @@map("users")
 }
@@ -83,7 +76,6 @@ model Package {
   location            Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
 
   emailNotifications EmailNotification[]
-  events             PackageEvent[]
 
   @@map("packages")
 }
@@ -95,19 +87,4 @@ model EmailNotification {
   package   Package                 @relation(fields: [packageId], references: [id], onDelete: Cascade)
 
   @@map("email_notifications")
-}
-
-model PackageEvent {
-  id        Int              @id @default(autoincrement())
-  packageId Int              @map("package_id")
-  type      PackageEventType
-  userId    Int              @map("user_id")
-  detail    Json?
-  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  package Package @relation(fields: [packageId], references: [id], onDelete: Restrict)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict)
-
-  @@index([packageId])
-  @@map("package_events")
 }

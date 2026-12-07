@@ -31,7 +31,7 @@ flowchart LR
         S --> PC["Códigos de recogida<br/>6 dígitos aleatorios, HMAC, caducidad"]
         S --> N["Notificaciones<br/>email"]
     end
-    RP --> DB[("PostgreSQL<br/>users, packages, locations,<br/>package_events, pickup_codes, email_notifications")]
+    RP --> DB[("PostgreSQL<br/>users, packages, locations,<br/>pickup_codes, email_notifications")]
     N -->|"SMTP / Resend"| M[Email]
     M --> U["Destinatario"]
 ```
@@ -55,29 +55,23 @@ sequenceDiagram
 
     Rep->>F: Formulario: destinatario, remitente, ubicación, nº seguimiento
     F->>API: POST /packages
-    API->>DB: Transacción: paquete + evento received + código de recogida (guardado como HMAC)
+    API->>DB: Transacción: paquete + código de recogida (guardado como HMAC)
     API-->>F: 201 con el id del paquete (ej. 1)
     F-->>Rep: Muestra P-1 en grande (el prefijo lo pone el front)
     Rep->>Rep: Escribe P-1 a mano en el paquete y lo guarda en su ubicación
 
     API-)Mail: Tras el commit, de forma asíncrona: email con el código de recogida de 6 dígitos
-    API->>DB: email_notification (sent o failed) + evento notified
+    API->>DB: email_notification (sent o failed)
     Mail-->>Dest: Tienes un paquete en recepción. Código de recogida: 482913
 
     Dest->>Rep: Se presenta y dice el código 482913
     Rep->>F: Teclea el código
     F->>API: POST /packages/verify-code con solo el código
     API->>DB: Busca el código por su HMAC y comprueba caducidad y uso único
-    API->>DB: status delivered, personal_delivered_by, delivered_at + evento delivered
+    API->>DB: status delivered, personal_delivered_by, delivered_at
     API-->>F: Id del paquete + nombre del destinatario
     F-->>Rep: Paquete P-1 · Lucía Martín
     Rep->>Dest: Entrega el paquete
-
-    opt Entrega marcada por error
-        Rep->>F: Deshacer (solo unos minutos)
-        F->>API: POST /packages/:id/revert
-        API->>DB: status stored + evento reverted (no se borra nada)
-    end
 ```
 
 Reglas clave:
@@ -85,7 +79,7 @@ Reglas clave:
 - **No hay QR ni etiqueta impresa.** Recepción escribe `P-<id>` a mano en el paquete. El email lleva solo el código de recogida. Imprimir etiquetas queda como línea futura (sección 7).
 - **El código de recogida es un número aleatorio de 6 dígitos, distinto del id.** Es lo único que va en el email y lo único que el destinatario dice en recepción. Al teclearlo, la app muestra el número de paquete y el nombre del destinatario. Si fuera el propio id, cualquiera que vea el número escrito en el paquete podría recogerlo.
 - Si el email falla, el paquete **ya está registrado**. Se guarda la notificación como `failed` y recepción tiene un botón "reenviar".
-- Todo cambio (alta, aviso, entrega, reversión, corrección) genera una fila en `package_events`, que es solo inserción. El usuario de cada evento sale de `req.user`.
+- **No hay tabla de eventos ni "deshacer entrega".** El ciclo de vida es `stored → delivered` y cada paso ocurre una sola vez, así que se guarda en el propio paquete: quién lo recibió y cuándo (`personal_receptor_id`, `received_at`) y quién lo entregó y cuándo (`personal_delivered_by`, `delivered_at`). Ese usuario sale de `req.user`. Los avisos quedan en `email_notifications`.
 
 ---
 
@@ -102,7 +96,7 @@ Cambios pendientes (cada uno lo hace, con su migración, el bloque que lo necesi
 | Cambio | Por qué | Bloque |
 |---|---|---|
 | *(ninguna columna para el `P-`)* | El `P-` lo pone el front. | — |
-| Tabla `package_events` (id, package_id, type, user_id, detail JSONB, created_at) | Trazabilidad. Es el núcleo del proyecto. | 2.A |
+| ~~Tabla `package_events`~~ → **eliminada** (migración `drop_package_events`) | Sin deshacer ni correcciones de estado, duplicaba lo que ya guardan las columnas de `packages`. Si más adelante hace falta historial, se vuelve a añadir. | — |
 | Tabla `pickup_codes` (id, package_id, code_hash, expires_at, used_at) + índice único sobre `code_hash` para los no usados | Número aleatorio de un solo uso. Se guarda un HMAC (determinista), no el número, para poder buscarlo por él. | 3.B |
 | Ampliar `email_notifications` (`sent_at`, `error`) | Registro de avisos y fallos. | 3.B |
 | Contraseñas reales (Argon2id) para el personal en el seed | Login local sin mocks. | 3.A |
@@ -121,11 +115,10 @@ Cambios pendientes (cada uno lo hace, con su migración, el bloque que lo necesi
 | GET | `/auth/microsoft`, `/auth/microsoft/callback` · POST `/auth/microsoft/exchange` | público | **Solo sprint 5 (opcional)**, ver `MSAL-auth-integration.md` |
 | POST | `/packages` | recepción | Recibir paquete, generar el código de recogida y enviar email |
 | GET | `/packages?status=&owner=&search=&page=&sort=` | recepción | Listado con filtros y paginación (`search` recibe el id numérico) |
-| GET | `/packages/:id` y `/packages/:id/events` | recepción | Detalle e historial |
+| GET | `/packages/:id` | recepción | Detalle (quién lo recibió y entregó, y cuándo) |
 | POST | `/packages/verify-code` | recepción | Recibe solo el código, devuelve id + nombre del destinatario y lo marca entregado |
-| POST | `/packages/:id/revert` | recepción | Deshacer entrega |
 | POST | `/packages/:id/resend-notification` | recepción | Reenviar email con código nuevo |
-| PATCH | `/packages/:id` | recepción | Corregir ubicación o estado (genera evento) |
+| PATCH | `/packages/:id` | recepción | Corregir la ubicación (el estado no se cambia: no hay "deshacer entrega") |
 | GET | `/locations` | recepción | Ubicaciones |
 | GET / POST | `/users` | recepción / admin | Buscar destinatario / crear o importar destinatarios |
 
@@ -158,7 +151,7 @@ Al empezar, los tres juntos: **contrato de la API** (endpoints + JSON de ejemplo
 
 | Bloque | Tareas | Asignado a |
 |---|---|---|
-| **2.A** | **B** `POST /packages` (ubicación, transacción, evento `received`, devuelve el `id` normal) y `GET /packages/:id` | |
+| **2.A** | **B** `POST /packages` (ubicación, guarda quién lo recibe, devuelve el `id` normal) y `GET /packages/:id` | |
 | **2.B** | **B+F** `GET /users?search` y `GET /locations`, con el buscador de destinatario y el selector de ubicación + GitHub Actions (typecheck + tests) | |
 | **2.C** | **F** Formulario de alta de paquete y **confirmación del alta**, que muestra `P-<id>` en grande y el nombre del destinatario para que recepción lo escriba a mano en el paquete (sin impresión ni QR). Todas las peticiones con el token | |
 
@@ -169,16 +162,16 @@ Al empezar, los tres juntos: **contrato de la API** (endpoints + JSON de ejemplo
 |---|---|---|
 | **3.A** | **B** **Auth real:** proveedor JWT para `requireAuth` (verifica el JWT propio HS256 de 15 min con `sub` = id y `role`; recarga el usuario de la BD para completar `AuthPayload` y comprobar `active`); emisión del JWT en un único servicio, que reutilizará Microsoft; `POST /auth/login` con Argon2id y `DUMMY_HASH` (respuesta genérica "credenciales inválidas"; `"!"` no es un hash válido, así que se sustituye por `DUMMY_HASH` antes de verificar); seed con contraseñas hasheadas para el personal ficticio. **Se elimina el mock:** proveedor `mock`, `POST /auth/mock-login` y `DEMO_USER_EMAIL` (`roleOf` vive hoy en `mock.provider.ts`: moverlo a un sitio compartido). `AUTH_MODE` pasa a `local \| microsoft` y solo decide qué rutas de login se montan; `requireAuth` usa siempre el proveedor JWT. Se añade `JWT_SECRET` y `GET /auth/config` devuelve solo el modo. Índice de email con `lower(email)` (sección 3). Pendiente del esqueleto: helmet, cors (solo desarrollo) y `express.static` para servir `static/`. Conectar el login de 1.C al back real | |
 | **3.B** | **B+F** `pickup_codes` (6 dígitos con `crypto.randomInt`, único entre los activos, HMAC, caducidad, un solo uso, creado dentro del alta) + módulo de notificaciones (email con Nodemailer, envío asíncrono tras el commit, `resend-notification`) + plantilla del email, que contiene solo el código | |
-| **3.C** | **B+F** `POST /packages/verify-code` (busca por código, comprueba caducidad y uso, marca `delivered`, registra el evento y devuelve id + nombre del destinatario, con rate limit propio) + pantalla de entrega (teclear el código, muestra `P-<id>` y el nombre) | |
+| **3.C** | **B+F** `POST /packages/verify-code` (busca por código, comprueba caducidad y uso, marca `delivered` con `personal_delivered_by` y `delivered_at` y devuelve id + nombre del destinatario, con rate limit propio) + pantalla de entrega (teclear el código, muestra `P-<id>` y el nombre) | |
 
-### Sprint 4 · Consulta, trazabilidad y demo (10-11 dic)
+### Sprint 4 · Consulta y demo (10-11 dic)
 **Meta:** MVP completo. **El 11 es el control online con demo.**
 
 | Bloque | Tareas | Asignado a |
 |---|---|---|
 | **4.A** | **B+F** `GET /packages` con filtros, orden y paginación + pantalla de listado | |
-| **4.B** | **B+F** `GET /packages/:id/events` + vista de detalle con historial y estado del aviso (con botón "reenviar") + `POST /packages/:id/revert` y botón "deshacer" | |
-| **4.C** | **B+F** `POST /users` (solo admin) y pantalla de alta/importación de destinatarios + `PATCH /packages/:id` (corregir ubicación o estado) con su botón | |
+| **4.B** | **B+F** Vista de detalle (`GET /packages/:id`: recibido y entregado, quién y cuándo) con el estado del aviso y botón "reenviar" | |
+| **4.C** | **B+F** `POST /users` (solo admin) y pantalla de alta/importación de destinatarios + `PATCH /packages/:id` (corregir la ubicación) con su botón | |
 
 Los tres juntos, antes del control: probar el flujo completo (login → alta → email → entrega) y dejar datos de demo en el seed.
 
@@ -217,21 +210,21 @@ Si no se hace Microsoft, los bloques 5.A, 5.B y 5.C se convierten en pulido y co
 
 1. **El código identifica el paquete, así que hace falta rate limit.** Como el destinatario dice solo el número, no hay `:id` y no se pueden contar intentos fallidos por paquete. El código tiene que ser **único entre los activos** (si `randomInt` repite, se genera otro) y `verify-code` necesita un **rate limit propio y estricto** (por ejemplo 10 por minuto por IP). Con 6 dígitos y 50 paquetes activos, una persona adivinando acierta una de cada 20.000 veces. Desde el sprint 3 el endpoint además exige login.
 2. **Cómo guardar y generar el código:** `crypto.randomInt` (no `Math.random`, que es predecible), rellenando a 6 dígitos (`000123` es válido). No se puede usar Argon2 porque hay que buscar por el código y su hash cambia en cada cálculo. Se guarda un **HMAC con un secreto del servidor**: es determinista, se puede indexar y, si se filtra la BD, no revela los números.
-3. **Caducidad del código vs. paquetes que se quedan semanas:** si caduca a los 7 días, el botón "reenviar" genera un código nuevo (con evento) e invalida el anterior. Sin esto un paquete podría quedar sin poder entregarse.
+3. **Caducidad del código vs. paquetes que se quedan semanas:** si caduca a los 7 días, el botón "reenviar" genera un código nuevo e invalida el anterior. Sin esto un paquete podría quedar sin poder entregarse.
 4. **Email:** en desarrollo usar Ethereal o Mailtrap (no envían de verdad). Resend sin dominio verificado solo envía a tu propio correo, así que para la demo con destinatarios reales es mejor SMTP (Gmail con contraseña de aplicación) salvo que IT dé un dominio.
 5. **Servir el front desde Express** (`express.static`): un único servicio que desplegar, sin problemas de CORS en la demo. CORS solo hace falta en desarrollo.
-6. **Por confirmar — `verify-code` en uno o dos pasos:** tal como está, una llamada devuelve la info y marca el paquete entregado (con "deshacer"). La alternativa es buscar primero y pulsar "Confirmar entrega" después.
+6. **Por confirmar — `verify-code` en uno o dos pasos:** tal como está, una llamada devuelve la info y marca el paquete entregado. Como no hay "deshacer", una entrega por un código mal tecleado no se puede corregir, así que conviene la alternativa: buscar primero y pulsar "Confirmar entrega" después.
 7. **Por decidir — quién es recepción:** hoy el rol se deduce de `type = staff`, así que cualquier persona de plantilla cuenta como recepción aunque solo reciba paquetes (el seed tiene un destinatario `staff`, Pablo Vidal, que sería recepción). Con login local lo frena no tener contraseña, pero con Microsoft entraría cualquiera de plantilla. Antes del sprint 5 conviene un rol explícito (columna `role` o `is_reception`).
 8. **Por confirmar — qué ve recepción al teclear el código:** número de paquete y nombre del destinatario. ¿Mostrar también la ubicación?
 9. **Por decidir (solo si se hace Microsoft) — vincular la cuenta de Microsoft con el usuario existente:** no hay registro, y tener cuenta EDEM no basta para entrar. Solo entran usuarios que ya existen en `users`, activos y con rol recepción/admin; el resto recibe 403. Falta decidir cómo se guarda su `(tid, oid)` la primera vez (ver `MSAL-auth-integration.md`, sección 10.3).
 10. **Persona de contacto (UPC):** la defensa pide una única persona que hable con el tutor y suba el material a Campus. Hay que nombrarla.
-11. **Alcance:** mantener el MVP (login, alta, email, entrega por código, historial, pendientes). Microsoft solo si sobra tiempo; si el tiempo aprieta, es lo primero que se recorta, no el flujo de paquetes.
+11. **Alcance:** mantener el MVP (login, alta, email, entrega por código, detalle, pendientes). Microsoft solo si sobra tiempo; si el tiempo aprieta, es lo primero que se recorta, no el flujo de paquetes.
 
 ---
 
 ## 7. Líneas futuras
 
-- **Etiquetas impresas:** de momento recepción escribe `P-<id>` a mano. Más adelante, etiqueta imprimible (`@page` según la impresora: de etiquetas tipo Brother QL / Zebra o normal), con `window.print()`, botón de reimprimir y su evento. QR opcional.
+- **Etiquetas impresas:** de momento recepción escribe `P-<id>` a mano. Más adelante, etiqueta imprimible (`@page` según la impresora: de etiquetas tipo Brother QL / Zebra o normal), con `window.print()` y botón de reimprimir. QR opcional.
 - **Login con Microsoft** si el proyecto pasa a producción (sprint 5 o después).
 - Foto del paquete, recordatorios a los destinatarios y métricas.
 - **Quitar los roles (propuesta, pendiente de hablar con el equipo):** solo recepción usa la app web y los destinatarios nunca inician sesión, así que `reception` / `admin` / `recipient` no aportan nada. Lo que habría que cambiar:
