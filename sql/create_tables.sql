@@ -10,7 +10,7 @@ CREATE TABLE users (
     password_hash   VARCHAR(255) NOT NULL,
     type            user_type    NOT NULL,
     phone           VARCHAR(20),
-    is_admin        BOOLEAN      NOT NULL DEFAULT FALSE,
+    is_reception    BOOLEAN      NOT NULL DEFAULT FALSE,
     active          BOOLEAN      NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),

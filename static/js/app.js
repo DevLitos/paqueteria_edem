@@ -1,6 +1,6 @@
 // Cabecera compartida de las pantallas protegidas: usuario actual y cerrar sesión.
-// La protección la da el servidor: si /auth/me (o cualquier petición) responde 401,
-// api.js borra el token y vuelve al login.
+// La protección la da el servidor: si /auth/me (o cualquier petición) responde 401 (sin sesión)
+// o 403 (no es de recepción), api.js borra el token y vuelve al login con el motivo.
 
 import { goToLogin } from './api.js'
 import { toUserMessage } from './lib/error-message.js'

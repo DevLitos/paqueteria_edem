@@ -7,7 +7,7 @@ import { packagesService } from '../services/packages.service.js'
 
 export const packagesController = {
   // POST /packages → 201 con el paquete creado (su `id` normal; el prefijo "P-" lo pone el front).
-  // requireAuth + requireRole ya garantizan que req.user existe, de ahí el `!`.
+  // requireAuth ya garantiza que req.user existe (y es de recepción), de ahí el `!`.
   create: async (req: Request, res: Response) => {
     const body = createPackageSchema.parse(req.body)
     const receptorId = Number(req.user!.sub)

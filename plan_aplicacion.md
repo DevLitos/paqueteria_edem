@@ -96,7 +96,7 @@ Reglas clave:
 Fuente de verdad: `prisma/schema.prisma` y sus migraciones. `sql/create_tables.sql` queda como documentación.
 
 La migración `init` (bloque 1.B) replica el SQL. Estado actual en el código:
-- **El rol se deduce hoy de `is_admin` y `type`** (`is_admin` → admin, `type = staff` → reception, resto → recipient). **Se sustituye en 3.A** por la columna `is_reception` (ver tabla).
+- **Un solo rol, explícito:** la columna `is_reception` decide quién entra (migración `single_reception_role`, que sustituye a `is_admin`). Ya no se deduce de `type`.
 - **Usuarios sin contraseña:** el seed guarda `"!"` en `password_hash`. No es un hash válido, así que esos usuarios no pueden iniciar sesión. Los destinatarios nunca tienen contraseña.
 
 Cambios (cada uno lo hace, con su migración, el bloque que lo necesita):
@@ -106,7 +106,7 @@ Cambios (cada uno lo hace, con su migración, el bloque que lo necesita):
 | *(ninguna columna para el `P-`)* | El `P-` lo pone el front. | — |
 | ~~Tabla `package_events`~~ → **eliminada** (migración `drop_package_events`) | Sin deshacer ni correcciones de estado, duplicaba lo que ya guardan las columnas de `packages`. Si más adelante hace falta historial, se vuelve a añadir. | — |
 | ~~`packages.tracking_code`~~ → **eliminada** (migración `drop_package_tracking_code`) | El nº de seguimiento del transportista no se usa en el flujo. | — |
-| Añadir `users.is_reception` (boolean, `false` por defecto) y **eliminar `is_admin`** | Único rol de la app, explícito. No vale deducirlo de `type = staff` (el seed tiene un destinatario `staff`, Pablo Vidal) ni de tener contraseña. `type` se queda: describe al destinatario. | 3.A |
+| ~~`is_admin`~~ → **`users.is_reception`** (boolean, `false` por defecto; migración `single_reception_role`, hecha) | Único rol de la app, explícito. No vale deducirlo de `type = staff` (el seed tiene un destinatario `staff`, Pablo Vidal) ni de tener contraseña. `type` se queda: describe al destinatario. La migración pasa a `is_reception` a quien era admin (el usuario de demo). | — |
 | Contraseñas reales (Argon2id) para el personal de recepción en el seed | Login local sin mocks. | 3.A |
 | Índice único de email sin distinguir mayúsculas (`lower(email)`) | El SQL lo tenía así, pero la migración `init` lo creó sobre `email` tal cual. El repositorio ya busca sin distinguir mayúsculas, así que hoy podrían existir `Ana@…` y `ana@…` a la vez. | 3.A |
 | Tabla `pickup_codes` (id, package_id, code_hash, expires_at, used_at) + índice único sobre `code_hash` para los no usados | Número aleatorio de 7 dígitos y un solo uso. Se guarda un HMAC (determinista), no el número, para poder buscarlo por él. | 3.B |
@@ -154,9 +154,9 @@ Al empezar, los tres juntos: **contrato de la API** (endpoints + JSON de ejemplo
 
 | Bloque | Tareas | Asignado a |
 |---|---|---|
-| **1.A** | **B** Esqueleto del back (estructura de `academia-api`, `docker-compose`, config con `AUTH_MODE`, error handler, rate limit) + **capa de auth con flag**: interfaz `AuthProvider`, proveedor `mock` (inyecta el usuario de demo), proveedor `microsoft` vacío (501), `requireAuth`, `requireRole`, `GET /auth/config`, `GET /auth/me` y `POST /auth/mock-login`. *(`requireRole` se elimina en 3.A al pasar a un solo rol.)* | |
-| **1.B** | **B+Infra** `schema.prisma` con los cambios de la sección 3, migración y seed (1 usuario de demo de recepción, 3-4 destinatarios **ficticios**, ubicaciones) + despliegue vacío en Render + Neon para tener la URL pública | |
-| **1.C** | **F** Esqueleto del front (layout, estilos base, `api.js`), mockups de las pantallas y **pantalla de login real**: formulario email + contraseña contra `POST /auth/login` → `{ token }`. `api.js` guarda el token en un único sitio y añade `Authorization: Bearer`; un 401 devuelve al login; botón de cerrar sesión y pantallas protegidas | |
+| **1.A** | **B** Esqueleto del back (estructura de `academia-api`, `docker-compose`, config con `AUTH_MODE`, error handler, rate limit) + **capa de auth con flag**: interfaz `AuthProvider`, proveedor `mock` (inyecta el usuario de demo), proveedor `microsoft` vacío (501), `requireAuth`, `requireRole`, `GET /auth/config`, `GET /auth/me` y `POST /auth/mock-login`. *(Actualizado al rol único: `requireRole`, `UserRole` y `roleOf` ya no existen; el proveedor `mock` exige `active` e `is_reception` y si no responde 403.)* | |
+| **1.B** | **B+Infra** `schema.prisma` con los cambios de la sección 3, migración y seed (1 usuario de demo de recepción, 3-4 destinatarios **ficticios**, ubicaciones) + despliegue vacío en Render + Neon para tener la URL pública. *(El usuario de demo es el único con `is_reception`.)* | |
+| **1.C** | **F** Esqueleto del front (layout, estilos base, `api.js`), mockups de las pantallas y **pantalla de login real**: formulario email + contraseña contra `POST /auth/login` → `{ token }`. `api.js` guarda el token en un único sitio y añade `Authorization: Bearer`; un 401 (sesión caducada) o un 403 (no es de recepción) devuelve al login con el aviso correspondiente; botón de cerrar sesión y pantallas protegidas | |
 
 ### Sprint 2 · Alta de paquete (6-7 dic)
 **Meta:** recepción da de alta un paquete y obtiene su `P-<id>` para escribirlo en el paquete. Depende del sprint 1.
@@ -172,18 +172,18 @@ Al empezar, los tres juntos: **contrato de la API** (endpoints + JSON de ejemplo
 
 | Bloque | Tareas | Asignado a |
 |---|---|---|
-| **3.A** | **B** **Auth real con un solo rol:** migración `is_reception` + eliminar `is_admin` (sección 3); proveedor JWT para `requireAuth` (verifica el JWT propio HS256 de 15 min con solo `sub` = id; recarga el usuario de la BD y exige `active` e `is_reception`, si no 403); emisión del JWT en un único servicio, que reutilizaría Microsoft; `POST /auth/login` con Argon2id y `DUMMY_HASH` (401 genérico "credenciales inválidas"; `"!"` no es un hash válido, así que se sustituye por `DUMMY_HASH` antes de verificar; 403 si la contraseña es correcta pero no es de recepción). **Se eliminan** `requireRole`, `UserRole`, `roleOf`, el `role` de `AuthPayload`, el proveedor `mock`, `POST /auth/mock-login` y `DEMO_USER_EMAIL`. `AUTH_MODE` pasa a `local \| microsoft` (por defecto `local`; `microsoft` sigue respondiendo 501) y solo decide qué rutas de login se montan; `requireAuth` usa siempre el proveedor JWT. Se añade `JWT_SECRET`. **Usuarios para probar en local:** el seed crea 1-2 usuarios de recepción ficticios con la contraseña de `SEED_RECEPTION_PASSWORD` (en `.env`, nunca en el repo) y `prisma/create-user.ts` da de alta un usuario de recepción pidiendo email, nombre y contraseña (Prisma Studio no sirve porque no genera el hash). Índice de email con `lower(email)`. Pendiente del esqueleto: helmet y cors (solo desarrollo). **Front:** conectar el login de 1.C al back real; mensaje para el 403 en el login y, si `/auth/me` responde 403, cerrar sesión con el aviso "acceso denegado" | |
-| **3.B** | **B+F** `pickup_codes` (7 dígitos con `crypto.randomInt(0, 10_000_000)` rellenado con ceros, único entre los activos, HMAC con `PICKUP_CODE_SECRET`, caducidad, un solo uso, creado dentro del alta) + módulo de notificaciones con **Resend** (SDK oficial, `RESEND_API_KEY` y `EMAIL_FROM`, envío asíncrono tras el commit, `resend-notification`) + plantilla del email, que contiene solo el código | |
-| **3.C** | **B+F** `POST /packages/verify-code` (busca por código, comprueba caducidad y uso, **no cambia nada** y devuelve id + nombre del destinatario + ubicación) y `POST /packages/deliver` (repite las comprobaciones y, en una transacción, marca el código como usado con la condición `used_at IS NULL` y el paquete como `delivered` con `personal_delivered_by` y `delivered_at`; la condición evita una entrega doble por dos clics). Los dos con rate limit propio y estricto. Pantalla de entrega: teclear el código (7 dígitos, como texto), mostrar `P-<id>`, nombre y ubicación, y botón "Confirmar entrega" | |
+| **3.A** | **B** **Auth real** (el rol único ya está hecho: `is_reception`, sin `requireRole` ni `role` en `AuthPayload`): proveedor JWT para `requireAuth` (verifica el JWT propio HS256 de 15 min con solo `sub` = id; recarga el usuario de la BD y exige `active` e `is_reception`, si no 403, igual que hoy el `mock`); emisión del JWT en un único servicio, que reutilizaría Microsoft; `POST /auth/login` con Argon2id y `DUMMY_HASH` (401 genérico "credenciales inválidas"; `"!"` no es un hash válido, así que se sustituye por `DUMMY_HASH` antes de verificar; 403 si la contraseña es correcta pero no es de recepción). **Se eliminan** el proveedor `mock`, `POST /auth/mock-login` y `DEMO_USER_EMAIL`. `AUTH_MODE` pasa a `local \| microsoft` (por defecto `local`; `microsoft` sigue respondiendo 501) y solo decide qué rutas de login se montan; `requireAuth` usa siempre el proveedor JWT. Se añade `JWT_SECRET`. **Usuarios para probar en local:** el seed crea 1-2 usuarios de recepción ficticios con la contraseña de `SEED_RECEPTION_PASSWORD` (en `.env`, nunca en el repo) y `prisma/create-user.ts` da de alta un usuario de recepción pidiendo email, nombre y contraseña (Prisma Studio no sirve porque no genera el hash). Índice de email con `lower(email)`. Pendiente del esqueleto: helmet y cors (solo desarrollo). **Front:** conectar el login de 1.C al back real (el 403 ya está contemplado en el login y en `api.js`) | Carlos |
+| **3.B** | **B+F** `pickup_codes` (7 dígitos con `crypto.randomInt(0, 10_000_000)` rellenado con ceros, único entre los activos, HMAC con `PICKUP_CODE_SECRET`, caducidad, un solo uso, creado dentro del alta) + módulo de notificaciones con **Resend** (SDK oficial, `RESEND_API_KEY` y `EMAIL_FROM`, envío asíncrono tras el commit, `resend-notification`) + plantilla del email, que contiene solo el código | Mario |
+| **3.C** | **B+F** `POST /packages/verify-code` (busca por código, comprueba caducidad y uso, **no cambia nada** y devuelve id + nombre del destinatario + ubicación) y `POST /packages/deliver` (repite las comprobaciones y, en una transacción, marca el código como usado con la condición `used_at IS NULL` y el paquete como `delivered` con `personal_delivered_by` y `delivered_at`; la condición evita una entrega doble por dos clics). Los dos con rate limit propio y estricto. Pantalla de entrega: teclear el código (7 dígitos, como texto), mostrar `P-<id>`, nombre y ubicación, y botón "Confirmar entrega" | David |
 
 ### Sprint 4 · Consulta y demo (10-11 dic)
 **Meta:** MVP completo. **El 11 es el control online con demo.**
 
 | Bloque | Tareas | Asignado a |
 |---|---|---|
-| **4.A** | **B+F** `GET /packages` con filtros, orden y paginación + pantalla de listado | |
-| **4.B** | **B+F** Vista de detalle (`GET /packages/:id`: recibido y entregado, quién y cuándo) con el estado del aviso y botón "reenviar" | |
-| **4.C** | **B+F** `POST /users` (recepción; solo crea destinatarios) y pantalla de alta/importación de destinatarios + `PATCH /packages/:id` (corregir la ubicación) con su botón | |
+| **4.A** | **B+F** `GET /packages` con filtros, orden y paginación + pantalla de listado | Carlos |
+| **4.B** | **B+F** Vista de detalle (`GET /packages/:id`: recibido y entregado, quién y cuándo) con el estado del aviso y botón "reenviar" | Mario |
+| **4.C** | **B+F** `POST /users` (recepción; solo crea destinatarios) y pantalla de alta/importación de destinatarios + `PATCH /packages/:id` (corregir la ubicación) con su botón | David |
 
 Los tres juntos, antes del control: probar el flujo completo (login → alta → email → verificar → entregar) y dejar datos de demo en el seed.
 
@@ -202,7 +202,7 @@ Los tres juntos: slides (5-7 min) y ensayo. En las slides, Microsoft se presenta
 
 | Fase | Back | Front |
 |---|---|---|
-| Sprints 1-2 | `AUTH_MODE=mock` (ya hecho en 1.A): `requireAuth` inyecta el usuario de demo | Login real contra el contrato (responde 404 hasta 3.A) |
+| Sprints 1-2 | `AUTH_MODE=mock` (ya hecho en 1.A): `requireAuth` inyecta el usuario de demo, que debe tener `is_reception` | Login real contra el contrato (responde 404 hasta 3.A) |
 | Sprint 3 en adelante | `AUTH_MODE=local`: JWT propio + Argon2id, usuarios de recepción del seed o del script. Sin mocks | Login conectado al back real |
 | Futuro (sección 7) | `AUTH_MODE=microsoft`: Microsoft verifica la identidad, el back emite el mismo JWT y `POST /auth/login` deja de montarse | Botón "Entrar con Microsoft" en lugar del formulario |
 
@@ -218,7 +218,7 @@ Los tres juntos: slides (5-7 min) y ensayo. En las slides, Microsoft se presenta
 ## 6. Decisiones y puntos abiertos
 
 Decisiones tomadas:
-1. **Un solo rol: recepción.** Columna `is_reception`; `is_admin` se elimina. Quien no es de recepción recibe 403 (sección 3 y bloque 3.A).
+1. **Un solo rol: recepción.** Columna `is_reception` en lugar de `is_admin`. Quien no es de recepción recibe 403 y el front lo devuelve al login con el aviso "acceso denegado". **Ya aplicado en el código** (sección 3); el login real de 3.A sigue la misma regla.
 2. **Entrega en 2 pasos.** `verify-code` consulta sin cambiar nada y `deliver` entrega. Sin "deshacer": el segundo paso ya evita entregas por un código mal tecleado.
 3. **Al teclear el código se muestra la ubicación**, además de `P-<id>` y el nombre: recepción necesita saber en qué estantería está.
 4. **Código de recogida de 7 dígitos.** `crypto.randomInt(0, 10_000_000)` (no `Math.random`, que es predecible), rellenado a 7 dígitos. Se valida y se maneja siempre como texto (zod `/^\d{7}$/`; en el front `inputmode="numeric"`, `maxlength="7"`, `pattern="\d{7}"`) para no perder los ceros a la izquierda. No se puede usar Argon2 porque hay que buscar por el código y su hash cambia en cada cálculo: se guarda un **HMAC con un secreto del servidor** (`PICKUP_CODE_SECRET`), que es determinista, se puede indexar y, si se filtra la BD, no revela los números.

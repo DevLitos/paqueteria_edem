@@ -13,9 +13,8 @@
         <p class="page__lead">Inicia sesión con tu cuenta de recepción.</p>
       </header>
 
-      <p class="banner banner--info" role="status" data-expired-notice hidden>
-        Tu sesión ha caducado. Vuelve a entrar.
-      </p>
+      <!-- Aviso de por qué se ha vuelto al login (?reason=expired|denied): lo rellena login.js. -->
+      <p class="banner" role="status" data-session-notice hidden></p>
 
       <form class="card form" data-login-form>
         <label class="field">

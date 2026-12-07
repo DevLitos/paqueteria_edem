@@ -1,16 +1,15 @@
 import type { Request } from 'express';
 
-export type UserRole = 'recipient' | 'reception' | 'admin';
-
 // Lo que el resto de la app ve de quien está autenticado (req.user), sea cual sea el proveedor.
+// No lleva rol: solo hay uno (recepción) y el proveedor ya rechaza con 403 a quien no lo tiene.
 export interface AuthPayload {
   sub: string;
   email: string;
   name: string;
-  role: UserRole;
 }
 
-// Contrato común: cambiar de proveedor no toca servicios, rutas ni requireRole.
+// Contrato común: cambiar de proveedor no toca servicios ni rutas.
+// Todo proveedor debe aplicar la misma regla de acceso: usuario existente, activo y de recepción.
 export interface AuthProvider {
   authenticate(req: Request): Promise<AuthPayload>;
 }

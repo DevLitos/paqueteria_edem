@@ -5,7 +5,7 @@ const STATUS_MESSAGES = {
   0: 'No se pudo conectar con el servidor. Comprueba la conexión e inténtalo de nuevo.',
   400: 'Hay datos que no son válidos. Revisa el formulario.',
   401: 'Tu sesión ha caducado. Vuelve a entrar.',
-  403: 'No tienes permiso para hacer esto.',
+  403: 'Acceso denegado: la aplicación es solo para el personal de recepción.',
   404: 'No se ha encontrado lo que buscabas.',
   409: 'La operación entra en conflicto con los datos actuales.',
   429: 'Demasiadas peticiones. Espera un momento y vuelve a intentarlo.',

@@ -6,21 +6,33 @@ import { login } from '../resources/auth.js'
 import { hideMessage, setPending, showMessage } from '../ui/feedback.js'
 
 const HOME_PAGE = 'receive.html'
+const ACCESS_DENIED_MESSAGE =
+  'Acceso denegado: la aplicación es solo para el personal de recepción.'
 
 const LOGIN_ERROR_MESSAGES = {
   401: 'Email o contraseña incorrectos.',
+  403: ACCESS_DENIED_MESSAGE,
   // FALTA DEL BACK: mientras no exista POST /auth/login (3.A) la respuesta es 404.
   404: 'El inicio de sesión no está disponible en este momento.',
+}
+
+// Motivos con los que api.js devuelve al login (?reason=...).
+const SESSION_NOTICES = {
+  expired: { text: 'Tu sesión ha caducado. Vuelve a entrar.', modifier: 'banner--info' },
+  denied: { text: ACCESS_DENIED_MESSAGE, modifier: 'banner--error' },
 }
 
 const form = document.querySelector('[data-login-form]')
 const submitButton = form.querySelector('[data-submit]')
 const formError = document.querySelector('[data-form-error]')
-const expiredNotice = document.querySelector('[data-expired-notice]')
+const sessionNotice = document.querySelector('[data-session-notice]')
 
-function showExpiredNotice() {
-  const params = new URLSearchParams(globalThis.location.search)
-  expiredNotice.hidden = params.get('expired') !== '1'
+function showSessionNotice() {
+  const reason = new URLSearchParams(globalThis.location.search).get('reason')
+  const notice = SESSION_NOTICES[reason]
+  if (!notice) return
+  sessionNotice.classList.add(notice.modifier)
+  showMessage(sessionNotice, notice.text)
 }
 
 async function handleSubmit(event) {
@@ -41,5 +53,5 @@ async function handleSubmit(event) {
   }
 }
 
-showExpiredNotice()
+showSessionNotice()
 form.addEventListener('submit', handleSubmit)
