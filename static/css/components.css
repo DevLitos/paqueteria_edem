@@ -167,6 +167,56 @@
   font-size: var(--font-size-small);
 }
 
+.field__hint--error {
+  color: var(--color-danger);
+}
+
+/* ---------- user-search (buscador de destinatario) ---------- */
+.user-search__results {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  list-style: none;
+  overflow: hidden;
+}
+
+.user-search__results:empty {
+  display: none;
+}
+
+.user-search__item + .user-search__item {
+  border-top: 1px solid var(--color-border);
+}
+
+.user-search__option {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background-color: transparent;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.user-search__option:hover,
+.user-search__option:focus-visible {
+  background-color: var(--color-info-surface);
+}
+
+/* Región role="status": no se oculta con display:none (los lectores de pantalla pueden no
+   anunciar texto que aparece en una región que estaba oculta), así que reserva una línea. */
+.user-search__status {
+  margin: 0;
+  min-height: 1.5em;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
 /* ---------- banner (mensajes de estado y error) ---------- */
 .banner {
   margin: 0;

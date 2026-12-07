@@ -1,26 +1,94 @@
 // Pantalla de alta de paquete: formulario → POST /packages → confirmación con P-<id> en grande
 // para que recepción lo escriba a mano en el paquete.
+// El destinatario se elige con un buscador (GET /users?search) y la ubicación con un <select>
+// (GET /locations).
 
 import { initShell } from '../app.js'
 import { toUserMessage } from '../lib/error-message.js'
+import { formatFullName } from '../lib/full-name.js'
 import { formatPackageCode } from '../lib/package-code.js'
+import { fetchLocations } from '../resources/locations.js'
 import { createPackage } from '../resources/packages.js'
+import { searchUsers } from '../resources/users.js'
 import { hideMessage, setPending, showMessage } from '../ui/feedback.js'
+import { setupUserSearch } from '../ui/user-search.js'
 
 // El back responde 404 cuando el destinatario o la ubicación no existen.
 const CREATE_ERROR_MESSAGES = {
   404: 'No existe el destinatario o la ubicación indicados.',
 }
+const SEARCH_ERROR_MESSAGES = {
+  400: 'La búsqueda no es válida. Prueba con otro texto.',
+}
+const OWNER_REQUIRED_MESSAGE = 'Busca y elige un destinatario de la lista.'
 
 const form = document.querySelector('[data-package-form]')
 const submitButton = form.querySelector('[data-submit]')
 const formError = document.querySelector('[data-form-error]')
+const ownerSearch = form.querySelector('[data-owner-search]')
+const ownerIdInput = form.querySelector('[data-owner-id]')
+const ownerResults = form.querySelector('[data-owner-results]')
+const ownerStatus = form.querySelector('[data-owner-status]')
+const ownerError = form.querySelector('[data-owner-error]')
+const locationSelect = form.querySelector('[data-location-select]')
+const locationPlaceholder = locationSelect.options[0]
+const locationError = form.querySelector('[data-location-error]')
 const result = document.querySelector('[data-result]')
 const resultTitle = result.querySelector('[data-result-title]')
 const resultCode = result.querySelector('[data-field="code"]')
 const resultOwner = result.querySelector('[data-field="owner"]')
 const resultLocation = result.querySelector('[data-field="location"]')
 const newPackageButton = result.querySelector('[data-action="new-package"]')
+
+// ---------- Destinatario ----------
+
+// Mientras no haya nadie elegido, el campo de búsqueda es inválido: así el navegador avisa
+// con su mensaje nativo al enviar, sin tener que validar a mano el input oculto.
+function clearOwner() {
+  ownerIdInput.value = ''
+  ownerSearch.setCustomValidity(OWNER_REQUIRED_MESSAGE)
+  hideMessage(ownerError)
+}
+
+function selectOwner(user) {
+  ownerIdInput.value = String(user.id)
+  ownerSearch.setCustomValidity('')
+  hideMessage(ownerError)
+}
+
+const userSearch = setupUserSearch({
+  input: ownerSearch,
+  results: ownerResults,
+  status: ownerStatus,
+  search: searchUsers,
+  onSelect: selectOwner,
+  onClear: clearOwner,
+  onError: error => showMessage(ownerError, toUserMessage(error, SEARCH_ERROR_MESSAGES)),
+})
+
+// ---------- Ubicación ----------
+
+async function loadLocations() {
+  try {
+    const locations = await fetchLocations()
+    if (locations.length === 0) {
+      locationPlaceholder.textContent = 'Sin ubicaciones'
+      showMessage(locationError, 'No hay ubicaciones registradas. Avisa a un administrador.')
+      return
+    }
+    locationPlaceholder.textContent = 'Elige una ubicación'
+    locationSelect.append(...locations.map(({ id, code }) => new Option(code, String(id))))
+    submitButton.disabled = false
+  } catch (error) {
+    locationPlaceholder.textContent = 'No disponible'
+    showMessage(
+      locationError,
+      `No se pudieron cargar las ubicaciones. ${toUserMessage(error)} Recarga la página.`,
+    )
+  }
+}
+
+// ---------- Alta ----------
 
 function readOptionalText(value) {
   const text = value.trim()
@@ -35,10 +103,6 @@ function readPackageData() {
     trackingCode: readOptionalText(data.trackingCode),
     sender: readOptionalText(data.sender),
   }
-}
-
-function formatFullName({ firstName, lastName }) {
-  return [firstName, lastName].filter(Boolean).join(' ')
 }
 
 function showResult(createdPackage) {
@@ -64,13 +128,20 @@ async function handleSubmit(event) {
   }
 }
 
+// Deja el formulario como recién abierto: sin destinatario elegido, sin resultados de la
+// búsqueda anterior ni errores. form.reset() no toca ni el input oculto ni la validez propia.
 function handleNewPackageClick() {
   form.reset()
+  userSearch.reset()
+  clearOwner()
+  hideMessage(formError)
   result.hidden = true
   form.hidden = false
-  form.elements.ownerId.focus()
+  ownerSearch.focus()
 }
 
+clearOwner()
 form.addEventListener('submit', handleSubmit)
 newPackageButton.addEventListener('click', handleNewPackageClick)
+loadLocations()
 initShell()

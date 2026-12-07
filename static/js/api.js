@@ -51,7 +51,9 @@ async function readPayload(response) {
   if (response.status === 204) return null
   try {
     return await response.json()
-  } catch {
+  } catch (error) {
+    // Una cancelación a mitad de lectura no es "cuerpo no JSON": se propaga.
+    if (error?.name === 'AbortError') throw error
     return null
   }
 }
@@ -59,11 +61,15 @@ async function readPayload(response) {
 /**
  * Hace una petición a la API y devuelve el cuerpo JSON (o null si no hay).
  * @param {string} path Ruta relativa a /api/v1, p. ej. '/packages'.
- * @param {{ method?: string, body?: unknown, redirectOn401?: boolean }} [options]
+ * @param {{ method?: string, body?: unknown, redirectOn401?: boolean, signal?: AbortSignal }} [options]
  *   redirectOn401: false en el propio login, donde un 401 es "credenciales inválidas".
- * @throws {ApiError}
+ *   signal: permite cancelar la petición (p. ej. la búsqueda anterior al teclear otra letra).
+ * @throws {ApiError} Si se cancela con `signal`, se lanza el AbortError original, no un ApiError.
  */
-export async function request(path, { method = 'GET', body, redirectOn401 = true } = {}) {
+export async function request(
+  path,
+  { method = 'GET', body, redirectOn401 = true, signal } = {},
+) {
   const hasBody = body !== undefined
   let response
   try {
@@ -71,8 +77,11 @@ export async function request(path, { method = 'GET', body, redirectOn401 = true
       method,
       headers: buildHeaders(hasBody),
       body: hasBody ? JSON.stringify(body) : undefined,
+      signal,
     })
-  } catch {
+  } catch (error) {
+    // Cancelar no es un fallo de red: quien cancela debe poder distinguirlo y no mostrar error.
+    if (error?.name === 'AbortError') throw error
     throw new ApiError({ status: 0, message: 'Network error' })
   }
 

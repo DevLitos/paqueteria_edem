@@ -24,42 +24,43 @@
       <h1 class="page__title">Recibir paquete</h1>
 
       <form class="card form" data-package-form>
-        <!--
-          FALTA DEL BACK: GET /users?search y GET /locations (bloque 2.B).
-          Hasta que existan se teclean los ids a mano. El buscador de destinatario y el
-          selector de ubicación (2.B) sustituirán a estos dos campos, con el mismo name.
-        -->
         <div class="form__row">
           <div class="field">
-            <label class="field__label" for="owner-id">Destinatario (id)</label>
+            <label class="field__label" for="owner-search">Destinatario</label>
+            <!-- Este campo solo busca: el id elegido va en el input oculto (name="ownerId"). -->
             <input
               class="field__input"
-              id="owner-id"
-              name="ownerId"
-              type="number"
-              inputmode="numeric"
-              min="1"
-              step="1"
+              id="owner-search"
+              type="text"
+              maxlength="100"
+              autocomplete="off"
               required
-              aria-describedby="owner-id-hint"
+              aria-describedby="owner-search-hint owner-search-status"
+              data-owner-search
             />
-            <p class="field__hint" id="owner-id-hint">Id del usuario que recibe el paquete.</p>
+            <input type="hidden" name="ownerId" data-owner-id />
+            <p class="field__hint" id="owner-search-hint">
+              Escribe nombre, apellido o email y elige de la lista.
+            </p>
+            <ul class="user-search__results" data-owner-results></ul>
+            <p class="user-search__status" id="owner-search-status" role="status" data-owner-status></p>
+            <p class="field__hint field__hint--error" role="alert" data-owner-error hidden></p>
           </div>
 
           <div class="field">
-            <label class="field__label" for="location-id">Ubicación (id)</label>
-            <input
+            <label class="field__label" for="location-id">Ubicación</label>
+            <select
               class="field__input"
               id="location-id"
               name="locationId"
-              type="number"
-              inputmode="numeric"
-              min="1"
-              step="1"
               required
               aria-describedby="location-id-hint"
-            />
-            <p class="field__hint" id="location-id-hint">Id de la estantería donde se guarda.</p>
+              data-location-select
+            >
+              <option value="" disabled selected>Cargando ubicaciones…</option>
+            </select>
+            <p class="field__hint" id="location-id-hint">Estantería donde se guarda.</p>
+            <p class="field__hint field__hint--error" role="alert" data-location-error hidden></p>
           </div>
         </div>
 
@@ -91,6 +92,7 @@
           <button
             class="button button--primary"
             type="submit"
+            disabled
             data-submit
             data-pending-label="Registrando…"
           >
