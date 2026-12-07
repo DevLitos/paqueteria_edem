@@ -1,0 +1,4 @@
+/* Punto de entrada del CSS: de lo genérico a lo específico. */
+@import url("base.css");
+@import url("layout.css");
+@import url("components.css");

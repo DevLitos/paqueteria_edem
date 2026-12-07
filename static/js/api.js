@@ -1,0 +1,88 @@
+// Cliente HTTP único del front: todas las peticiones a /api/v1 pasan por aquí.
+// - El token se guarda en un único sitio (sessionStorage) y se envía solo si existe.
+// - Un 401 borra el token y devuelve al login: el servidor decide si hay sesión.
+// - Los errores (de red o HTTP) se lanzan como ApiError; quien llama decide el mensaje.
+
+const BASE_URL = '/api/v1'
+const TOKEN_KEY = 'paqueteria.token'
+const LOGIN_PAGE = 'index.html'
+
+export class ApiError extends Error {
+  /**
+   * @param {{ status: number, message: string, details?: unknown }} data
+   *   status 0 = no se pudo contactar con el servidor.
+   */
+  constructor({ status, message, details = null }) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.details = details
+  }
+}
+
+export function saveToken(token) {
+  sessionStorage.setItem(TOKEN_KEY, token)
+}
+
+function getToken() {
+  return sessionStorage.getItem(TOKEN_KEY)
+}
+
+function clearToken() {
+  sessionStorage.removeItem(TOKEN_KEY)
+}
+
+/** Cierra la sesión local y vuelve al login. Con `expired` el login avisa de que caducó. */
+export function goToLogin({ expired = false } = {}) {
+  clearToken()
+  globalThis.location.replace(expired ? `${LOGIN_PAGE}?expired=1` : LOGIN_PAGE)
+}
+
+function buildHeaders(hasBody) {
+  const headers = { Accept: 'application/json' }
+  if (hasBody) headers['Content-Type'] = 'application/json'
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  return headers
+}
+
+// Las respuestas de error pueden no ser JSON (p. ej. el 404 por defecto de Express).
+async function readPayload(response) {
+  if (response.status === 204) return null
+  try {
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Hace una petición a la API y devuelve el cuerpo JSON (o null si no hay).
+ * @param {string} path Ruta relativa a /api/v1, p. ej. '/packages'.
+ * @param {{ method?: string, body?: unknown, redirectOn401?: boolean }} [options]
+ *   redirectOn401: false en el propio login, donde un 401 es "credenciales inválidas".
+ * @throws {ApiError}
+ */
+export async function request(path, { method = 'GET', body, redirectOn401 = true } = {}) {
+  const hasBody = body !== undefined
+  let response
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers: buildHeaders(hasBody),
+      body: hasBody ? JSON.stringify(body) : undefined,
+    })
+  } catch {
+    throw new ApiError({ status: 0, message: 'Network error' })
+  }
+
+  const payload = await readPayload(response)
+  if (response.ok) return payload
+
+  if (response.status === 401 && redirectOn401) goToLogin({ expired: true })
+  throw new ApiError({
+    status: response.status,
+    message: payload?.error ?? response.statusText,
+    details: payload?.details,
+  })
+}

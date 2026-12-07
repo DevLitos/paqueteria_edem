@@ -1,0 +1,84 @@
+/* Tokens de diseño y reset mínimo. Los componentes usan solo estas variables. */
+:root {
+  /* Color */
+  --color-bg: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-text: #1b2430;
+  --color-text-muted: #55606e;
+  --color-border: #c5cdd8;
+  --color-accent: #1d5fc1;
+  --color-accent-contrast: #ffffff;
+  --color-danger: #b42318;
+  --color-danger-surface: #fdecea;
+  --color-info: #124a9c;
+  --color-info-surface: #e7f0fd;
+  --color-success: #17693f;
+  --color-success-surface: #e6f4ec;
+
+  /* Espaciado */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Forma */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --shadow-md: 0 4px 16px rgb(27 36 48 / 0.08);
+
+  /* Tipografía */
+  --font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-size-base: 1rem;
+  --font-size-small: 0.875rem;
+  --font-size-title: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  --font-size-code: clamp(2.5rem, 1.5rem + 8vw, 4.5rem);
+  --line-height-base: 1.5;
+
+  /* Movimiento */
+  --transition-fast: 150ms ease;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  color: var(--color-text);
+  background-color: var(--color-bg);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important; /* única excepción razonable a !important */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
