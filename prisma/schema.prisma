@@ -95,11 +95,12 @@ model EmailNotification {
 model PickupCode {
   id        Int       @id @default(autoincrement())
   packageId Int       @map("package_id")
-  codeHash  String    @unique @map("code_hash") @db.VarChar(64)
+  codeHash  String    @map("code_hash") @db.VarChar(64)
   expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
   usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
 
   package Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
 
+  @@index([codeHash])
   @@map("pickup_codes")
 }
