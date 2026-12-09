@@ -12,6 +12,9 @@ const envSchema = z
     DEMO_USER_EMAIL: z.string().email().default('recepcion@paqueteria.local'),
     MS_TENANT_ID: z.string().optional(),
     MS_CLIENT_ID: z.string().optional(),
+    PICKUP_CODE_SECRET: z.string().min(1),
+    RESEND_API_KEY: z.string().min(1),
+    EMAIL_FROM: z.string().min(1),
   })
   // MS_* solo se exigen con AUTH_MODE=microsoft; en mock no hace falta ninguna.
   .refine(

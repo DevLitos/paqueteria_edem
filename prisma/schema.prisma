@@ -69,6 +69,7 @@ model Package {
   status                PackageStatus @default(stored)
   receivedAt            DateTime      @default(now()) @map("received_at") @db.Timestamptz(6)
   deliveredAt           DateTime?     @map("delivered_at") @db.Timestamptz(6)
+  pickupCodes           PickupCode[]
 
   owner               User      @relation("PackageOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   personalReceptor    User?     @relation("PackageReceptor", fields: [personalReceptorId], references: [id], onDelete: Restrict)
@@ -84,7 +85,21 @@ model EmailNotification {
   id        Int                     @id @default(autoincrement())
   packageId Int                     @map("package_id")
   status    EmailNotificationStatus
+  sentAt    DateTime? @map("sent_at") @db.Timestamptz(6)
+  error     String?
   package   Package                 @relation(fields: [packageId], references: [id], onDelete: Cascade)
 
   @@map("email_notifications")
+}
+
+model PickupCode {
+  id        Int       @id @default(autoincrement())
+  packageId Int       @map("package_id")
+  codeHash  String    @unique @map("code_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+
+  package Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  @@map("pickup_codes")
 }

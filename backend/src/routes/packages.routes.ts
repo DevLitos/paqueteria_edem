@@ -8,3 +8,7 @@ packagesRouter.use(requireAuth) // solo recepción (lo comprueba requireAuth)
 
 packagesRouter.post('/', packagesController.create)
 packagesRouter.get('/:id', packagesController.getById)
+packagesRouter.post(
+  '/:id/resend-notification',
+  packagesController.resendNotification,
+)
