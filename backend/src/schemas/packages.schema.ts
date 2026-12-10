@@ -12,5 +12,9 @@ export const packageIdParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 })
 
+export const pickupCodeSchema = z.object({
+  code: z.string().regex(/^\d{7}$/),
+})
+
 // Tipo del body del alta, derivado del esquema.
 export type CreatePackageInput = z.infer<typeof createPackageSchema>

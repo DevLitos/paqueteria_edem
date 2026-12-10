@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Paquetería EDEM | Entregar paquete</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <p class="app-header__brand">Paquetería EDEM</p>
+      <nav class="app-header__nav" aria-label="Principal">
+        <a class="app-header__link" href="receive.html">Recibir paquete</a>
+        <a class="app-header__link" href="deliver.html" aria-current="page">Entregar paquete</a>
+      </nav>
+      <div class="app-header__session">
+        <span class="app-header__user" data-user-name></span>
+        <button class="button" type="button" data-action="logout">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <main class="page">
+      <p class="banner banner--error" role="alert" data-shell-error hidden></p>
+
+      <h1 class="page__title">Entregar paquete</h1>
+
+      <p class="banner banner--info" role="status" data-success hidden></p>
+
+      <form class="card form" data-code-form>
+        <label class="field">
+          <span class="field__label">Código de recogida</span>
+          <input
+            class="field__input"
+            name="code"
+            type="text"
+            inputmode="numeric"
+            maxlength="12"
+            autocomplete="off"
+            required
+            autofocus
+            aria-describedby="code-hint"
+            data-code
+          />
+          <span class="field__hint" id="code-hint">Los 7 dígitos que te dice el destinatario.</span>
+        </label>
+
+        <p class="banner banner--error" role="alert" data-form-error hidden></p>
+
+        <div class="form__actions">
+          <button
+            class="button button--primary"
+            type="submit"
+            data-verify
+            data-pending-label="Verificando…"
+          >
+            Verificar
+          </button>
+        </div>
+      </form>
+
+      <section class="card package-result" aria-labelledby="result-title" data-result hidden>
+        <h2 class="card__title" id="result-title" tabindex="-1" data-result-title>
+          Paquete encontrado
+        </h2>
+        <p class="package-result__code" data-field="code"></p>
+        <dl class="package-result__details">
+          <dt class="package-result__term">Destinatario</dt>
+          <dd class="package-result__value" data-field="owner"></dd>
+          <dt class="package-result__term">Ubicación</dt>
+          <dd class="package-result__value" data-field="location"></dd>
+        </dl>
+        <p class="package-result__hint">
+          Coge el paquete, comprueba el nombre y entrégalo.
+        </p>
+
+        <p class="banner banner--error" role="alert" data-deliver-error hidden></p>
+
+        <div class="form__actions">
+          <button class="button" type="button" data-action="cancel">Cancelar</button>
+          <button
+            class="button button--primary"
+            type="button"
+            data-action="deliver"
+            data-pending-label="Entregando…"
+          >
+            Entregar
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="js/pages/deliver.js"></script>
+  </body>
+</html>

@@ -10,3 +10,11 @@ import { request } from '../api.js'
 export function createPackage(data) {
   return request('/packages', { method: 'POST', body: data })
 }
+
+export function verifyPickupCode(code) {
+  return request('/packages/verify-code', { method: 'POST', body: { code } })
+}
+
+export function deliverPackage(code) {
+  return request('/packages/deliver', { method: 'POST', body: { code } })
+}

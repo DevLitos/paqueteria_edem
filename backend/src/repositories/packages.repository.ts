@@ -1,4 +1,5 @@
 import { prisma } from '../db.js'
+import { ConflictError } from '../errors/app-error.js'
 import type { CreatePackageInput } from '../schemas/packages.schema.js'
 
 // Qué datos devuelve la API de un paquete: el paquete + resumen del destinatario y la ubicación
@@ -39,6 +40,34 @@ export const packagesRepository = {
         where: { id: created.id },
         include: packageInclude,
       })
+    }),
+
+  findUnusedPickupCode: (codeHash: string) =>
+    prisma.pickupCode.findFirst({
+      where: { codeHash, usedAt: null },
+      include: { package: { include: packageInclude } },
+    }),
+
+  existsUsedPickupCode: async (codeHash: string) =>
+    (await prisma.pickupCode.count({ where: { codeHash, usedAt: { not: null } } })) > 0,
+
+  deliver: (codeId: number, packageId: number, deliveredById: number) =>
+    prisma.$transaction(async tx => {
+      const now = new Date()
+
+      const code = await tx.pickupCode.updateMany({
+        where: { id: codeId, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      })
+      if (code.count === 0) throw new ConflictError('Pickup code already used')
+
+      const pkg = await tx.package.updateMany({
+        where: { id: packageId, status: 'stored' },
+        data: { status: 'delivered', deliveredAt: now, personalDeliveredById: deliveredById },
+      })
+      if (pkg.count === 0) throw new ConflictError('Package already delivered')
+
+      return { id: packageId, status: 'delivered' as const, deliveredAt: now }
     }),
 
   // Para el reenvío: hace caducar los códigos vigentes y sin usar, y crea uno nuevo.

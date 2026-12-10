@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 import {
   createPackageSchema,
   packageIdParamsSchema,
+  pickupCodeSchema,
 } from '../schemas/packages.schema.js'
 import { packagesService } from '../services/packages.service.js'
 
@@ -18,6 +19,17 @@ export const packagesController = {
   getById: async (req: Request, res: Response) => {
     const { id } = packageIdParamsSchema.parse(req.params)
     res.status(200).json(await packagesService.getById(id))
+  },
+
+  verifyCode: async (req: Request, res: Response) => {
+    const { code } = pickupCodeSchema.parse(req.body)
+    res.status(200).json(await packagesService.verifyCode(code))
+  },
+
+  deliver: async (req: Request, res: Response) => {
+    const { code } = pickupCodeSchema.parse(req.body)
+    const deliveredById = Number(req.user!.sub)
+    res.status(200).json(await packagesService.deliver(code, deliveredById))
   },
 
   // POST /packages/:id/resend-notification → 204 (hecho, sin contenido).
