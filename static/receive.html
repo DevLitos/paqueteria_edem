@@ -46,6 +46,11 @@
             <ul class="user-search__results" data-owner-results></ul>
             <p class="user-search__status" id="owner-search-status" role="status" data-owner-status></p>
             <p class="field__hint field__hint--error" role="alert" data-owner-error hidden></p>
+            <div class="field__actions">
+              <button class="button button--secondary" type="button" data-action="add-recipient">
+                Añadir destinatario
+              </button>
+            </div>
           </div>
 
           <div class="field">
@@ -109,6 +114,63 @@
           </button>
         </div>
       </section>
+
+      <dialog class="dialog" aria-labelledby="recipient-dialog-title" data-recipient-dialog>
+        <form class="card form" data-recipient-form>
+          <h2 class="card__title" id="recipient-dialog-title">Nuevo destinatario</h2>
+
+          <div class="form__row">
+            <label class="field">
+              <span class="field__label">Nombre</span>
+              <input class="field__input" name="firstName" type="text" maxlength="80" required />
+            </label>
+            <label class="field">
+              <span class="field__label">
+                Apellidos <span class="field__optional">(opcional)</span>
+              </span>
+              <input class="field__input" name="lastName" type="text" maxlength="120" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span class="field__label">Email</span>
+            <input class="field__input" name="email" type="email" maxlength="150" required />
+          </label>
+
+          <div class="form__row">
+            <label class="field">
+              <span class="field__label">Tipo</span>
+              <select class="field__input" name="type" required>
+                <option value="" disabled selected>Elige un tipo</option>
+                <option value="student">Alumno</option>
+                <option value="staff">Personal</option>
+                <option value="entrepreneur">Emprendedor</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field__label">
+                Teléfono <span class="field__optional">(opcional)</span>
+              </span>
+              <input class="field__input" name="phone" type="tel" maxlength="20" />
+            </label>
+          </div>
+
+          <p class="banner banner--error" role="alert" data-recipient-error hidden></p>
+
+          <div class="form__actions">
+            <button class="button" type="button" data-action="cancel-recipient">Cancelar</button>
+            <button
+              class="button button--primary"
+              type="submit"
+              data-recipient-submit
+              data-pending-label="Guardando…"
+            >
+              Guardar
+            </button>
+          </div>
+        </form>
+      </dialog>
+
     </main>
 
     <script type="module" src="js/pages/receive.js"></script>

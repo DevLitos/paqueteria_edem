@@ -9,8 +9,9 @@ import { formatFullName } from '../lib/full-name.js'
 import { formatPackageCode } from '../lib/package-code.js'
 import { fetchLocations } from '../resources/locations.js'
 import { createPackage } from '../resources/packages.js'
-import { searchUsers } from '../resources/users.js'
+import { createUser, searchUsers } from '../resources/users.js'
 import { hideMessage, setPending, showMessage } from '../ui/feedback.js'
+import { setupRecipientDialog } from '../ui/recipient-dialog.js'
 import { setupUserSearch } from '../ui/user-search.js'
 
 // El back responde 404 cuando el destinatario o la ubicación no existen.
@@ -64,6 +65,18 @@ const userSearch = setupUserSearch({
   onSelect: selectOwner,
   onClear: clearOwner,
   onError: error => showMessage(ownerError, toUserMessage(error, SEARCH_ERROR_MESSAGES)),
+})
+
+setupRecipientDialog({
+  dialog: document.querySelector('[data-recipient-dialog]'),
+  openButton: form.querySelector('[data-action="add-recipient"]'),
+  create: createUser,
+  onCreated: user => {
+    userSearch.reset()
+    ownerSearch.value = formatFullName(user)
+    ownerStatus.textContent = `Destinatario elegido: ${user.email}`
+    selectOwner(user)
+  },
 })
 
 // ---------- Ubicación ----------

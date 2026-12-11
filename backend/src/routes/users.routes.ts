@@ -7,3 +7,4 @@ export const usersRouter = Router()
 usersRouter.use(requireAuth) // solo recepción (lo comprueba requireAuth)
 
 usersRouter.get('/', usersController.search)
+usersRouter.post('/', usersController.create)

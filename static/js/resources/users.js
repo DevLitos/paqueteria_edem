@@ -10,3 +10,7 @@ import { request } from '../api.js'
 export function searchUsers(text, { signal } = {}) {
   return request(`/users?search=${encodeURIComponent(text)}`, { signal })
 }
+
+export function createUser(data) {
+  return request('/users', { method: 'POST', body: data })
+}

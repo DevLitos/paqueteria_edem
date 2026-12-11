@@ -92,6 +92,12 @@
   filter: brightness(1.12);
 }
 
+.button--secondary {
+  border-color: var(--color-accent);
+  background-color: var(--color-info-surface);
+  color: var(--color-accent);
+}
+
 /* ---------- card ---------- */
 .card {
   display: grid;
@@ -277,4 +283,22 @@
   border-radius: var(--radius-sm);
   background-color: var(--color-success-surface);
   color: var(--color-success);
+}
+
+/* ---------- dialog (ventana modal) ---------- */
+.dialog {
+  width: min(100% - 2rem, 32rem);
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.dialog::backdrop {
+  background-color: rgb(27 36 48 / 0.5);
+}
+
+.field__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }

@@ -1,4 +1,5 @@
 import { prisma } from '../db.js'
+import type { CreateUserInput } from '../schemas/users.schema.js'
 
 // Capa de acceso a datos: solo aquí se habla con Prisma.
 export const usersRepository = {
@@ -39,6 +40,12 @@ export const usersRepository = {
       },
       orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
       take: limit,
+    }),
+
+  create: (data: CreateUserInput) =>
+    prisma.user.create({
+      data: { ...data, passwordHash: '!', isReception: false },
+      select: { id: true, firstName: true, lastName: true, email: true, type: true },
     }),
 
   findById: (id: number) =>
