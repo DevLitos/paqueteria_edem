@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express'
-import { createUserSchema, searchUsersQuerySchema } from '../schemas/users.schema.js'
+import { createUserSchema, importUsersSchema, searchUsersQuerySchema } from '../schemas/users.schema.js'
 import { usersService } from '../services/users.service.js'
 
 export const usersController = {
@@ -11,5 +11,10 @@ export const usersController = {
   create: async (req: Request, res: Response) => {
     const body = createUserSchema.parse(req.body)
     res.status(201).json(await usersService.create(body))
+  },
+
+  importMany: async (req: Request, res: Response) => {
+    const { users } = importUsersSchema.parse(req.body)
+    res.status(201).json(await usersService.importMany(users))
   },
 }

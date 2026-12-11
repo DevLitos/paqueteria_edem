@@ -6,8 +6,14 @@ import { initShell } from '../app.js'
 import { toUserMessage } from '../lib/error-message.js'
 import { formatFullName } from '../lib/full-name.js'
 import { formatPackageCode } from '../lib/package-code.js'
-import { getPackage, resendPackageNotification } from '../resources/packages.js'
+import { fetchLocations } from '../resources/locations.js'
+import {
+  getPackage,
+  resendPackageNotification,
+  updatePackageLocation,
+} from '../resources/packages.js'
 import { hideMessage, setPending, showMessage } from '../ui/feedback.js'
+import { setupLocationDialog } from '../ui/location-dialog.js'
 
 const LOAD_ERROR_MESSAGES = {
   400: 'El identificador del paquete no es válido.',
@@ -34,6 +40,9 @@ const resendInfo = packageSection.querySelector('[data-resend-info]')
 const resendError = packageSection.querySelector('[data-resend-error]')
 const resendButton = packageSection.querySelector('[data-action="resend"]')
 const refreshButton = packageSection.querySelector('[data-action="refresh"]')
+const changeLocationButton = packageSection.querySelector('[data-action="change-location"]')
+
+let currentPackage = null
 
 const rawId = new URLSearchParams(globalThis.location.search).get('id')
 // Solo enteros positivos: el back también lo valida, pero así no se hace una petición inútil.
@@ -52,6 +61,7 @@ function describeNotification(notification) {
 }
 
 function renderPackage(pkg) {
+  currentPackage = pkg
   const isDelivered = pkg.status === 'delivered'
 
   codeField.textContent = formatPackageCode(pkg.id)
@@ -67,6 +77,7 @@ function renderPackage(pkg) {
 
   // Un paquete entregado no admite reenvío: el código nuevo nunca se podría usar.
   resendButton.hidden = isDelivered
+  changeLocationButton.hidden = isDelivered
   packageSection.hidden = false
 }
 
@@ -103,6 +114,14 @@ if (!isValidId(rawId)) {
   refreshButton.addEventListener('click', () => {
     hideMessage(resendInfo)
     loadPackage(id)
+  })
+  setupLocationDialog({
+    dialog: document.querySelector('[data-location-dialog]'),
+    openButton: changeLocationButton,
+    loadLocations: fetchLocations,
+    getCurrent: () => currentPackage,
+    update: updatePackageLocation,
+    onUpdated: renderPackage,
   })
   loadPackage(id)
 }

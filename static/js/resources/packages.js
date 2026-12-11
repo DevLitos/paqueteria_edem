@@ -28,3 +28,8 @@ export function getPackage(id) {
 export function resendPackageNotification(id) {
   return request(`/packages/${id}/resend-notification`, { method: 'POST' })
 }
+
+/** PATCH /packages/:id → 200 con el paquete actualizado (mismo formato que GET /packages/:id). */
+export function updatePackageLocation(id, locationId) {
+  return request(`/packages/${id}`, { method: 'PATCH', body: { locationId } })
+}

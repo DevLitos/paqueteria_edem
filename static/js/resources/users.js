@@ -14,3 +14,7 @@ export function searchUsers(text, { signal } = {}) {
 export function createUser(data) {
   return request('/users', { method: 'POST', body: data })
 }
+
+export function importUsers(users) {
+  return request('/users/import', { method: 'POST', body: { users } })
+}

@@ -26,6 +26,10 @@ export function errorHandler(
     return res.status(400).json({ error: 'Malformed JSON' })
   }
 
+  if ((err as { type?: string }).type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Payload too large' })
+  }
+
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     switch (err.code) {
       case 'P2002':

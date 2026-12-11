@@ -83,6 +83,14 @@ export const packagesRepository = {
       return { id: packageId, status: 'delivered' as const, deliveredAt: now }
     }),
 
+  updateLocation: async (id: number, locationId: number) => {
+    const { count } = await prisma.package.updateMany({
+      where: { id, status: 'stored' },
+      data: { locationId },
+    })
+    return count > 0
+  },
+
   // Para el reenvío: hace caducar los códigos vigentes y sin usar, y crea uno nuevo.
   replacePickupCode: (packageId: number, codeHash: string, expiresAt: Date) =>
     prisma.$transaction(async tx => {

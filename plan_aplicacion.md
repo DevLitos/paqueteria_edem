@@ -132,7 +132,8 @@ Todas las rutas que no son públicas exigen login de **recepción** (403 si el u
 | POST | `/packages/:id/resend-notification` | recepción | Reenviar email con código nuevo (invalida el anterior) |
 | PATCH | `/packages/:id` | recepción | Corregir la ubicación (el estado no se cambia: no hay "deshacer entrega") |
 | GET | `/locations` | recepción | Ubicaciones |
-| GET / POST | `/users` | recepción | Buscar destinatario / crear o importar destinatarios |
+| GET / POST | `/users` | recepción | Buscar destinatario / crear un destinatario |
+| POST | `/users/import` | recepción | `{ users: [...] }` (máx. 500 por petición; el front parte el CSV en trozos de 500) → crea todos en lotes en una transacción y se salta los emails que ya existen. Responde `{ created, skipped }` |
 
 No hay `DELETE` ni `/auth/register`. Las respuestas usan siempre el `id` normal. `POST /users` solo crea destinatarios (`is_reception` siempre `false`): el personal de recepción se da de alta con el seed o el script local.
 

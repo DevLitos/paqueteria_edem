@@ -50,6 +50,9 @@
               <button class="button button--secondary" type="button" data-action="add-recipient">
                 Añadir destinatario
               </button>
+              <button class="button button--secondary" type="button" data-action="import-recipients">
+                Importar destinatarios
+              </button>
             </div>
           </div>
 
@@ -171,6 +174,42 @@
         </form>
       </dialog>
 
+      <dialog class="dialog" aria-labelledby="import-dialog-title" data-import-dialog>
+        <form class="card form" data-import-form>
+          <h2 class="card__title" id="import-dialog-title">Importar destinatarios</h2>
+
+          <label class="field">
+            <span class="field__label">Fichero CSV</span>
+            <input
+              class="field__input"
+              name="file"
+              type="file"
+              accept=".csv,text/csv"
+              required
+              aria-describedby="import-file-hint"
+            />
+            <span class="field__hint" id="import-file-hint">
+              Con cabecera y separado por «;»: nombre;apellidos;email;tipo;telefono. Tipo: alumno,
+              personal o emprendedor.
+            </span>
+          </label>
+
+          <p class="banner banner--error banner--lines" role="alert" data-import-error hidden></p>
+          <p class="banner banner--info" role="status" data-import-result hidden></p>
+
+          <div class="form__actions">
+            <button class="button" type="button" data-action="close-import">Cerrar</button>
+            <button
+              class="button button--primary"
+              type="submit"
+              data-import-submit
+              data-pending-label="Importando…"
+            >
+              Importar
+            </button>
+          </div>
+        </form>
+      </dialog>
     </main>
 
     <script type="module" src="js/pages/receive.js"></script>

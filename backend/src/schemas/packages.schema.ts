@@ -12,6 +12,10 @@ export const packageIdParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 })
 
+export const updatePackageLocationSchema = z.strictObject({
+  locationId: z.number().int().positive(),
+})
+
 export const pickupCodeSchema = z.object({
   code: z.string().regex(/^\d{7}$/),
 })

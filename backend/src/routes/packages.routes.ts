@@ -21,6 +21,7 @@ packagesRouter.post('/', packagesController.create)
 packagesRouter.post('/verify-code', pickupCodeLimiter, packagesController.verifyCode)
 packagesRouter.post('/deliver', pickupCodeLimiter, packagesController.deliver)
 packagesRouter.get('/:id', packagesController.getById)
+packagesRouter.patch('/:id', packagesController.updateLocation)
 packagesRouter.post(
   '/:id/resend-notification',
   packagesController.resendNotification,

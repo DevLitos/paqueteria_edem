@@ -46,6 +46,9 @@
 
         <div class="form__actions">
           <button class="button" type="button" data-action="refresh">Actualizar</button>
+          <button class="button button--secondary" type="button" data-action="change-location">
+            Cambiar ubicación
+          </button>
           <button
             class="button button--primary"
             type="button"
@@ -56,6 +59,31 @@
           </button>
         </div>
       </section>
+
+      <dialog class="dialog" aria-labelledby="location-dialog-title" data-location-dialog>
+        <form class="card form" data-location-form>
+          <h2 class="card__title" id="location-dialog-title">Cambiar ubicación</h2>
+
+          <label class="field">
+            <span class="field__label">Nueva ubicación</span>
+            <select class="field__input" name="locationId" required></select>
+          </label>
+
+          <p class="banner banner--error" role="alert" data-location-dialog-error hidden></p>
+
+          <div class="form__actions">
+            <button class="button" type="button" data-action="cancel-location">Cancelar</button>
+            <button
+              class="button button--primary"
+              type="submit"
+              data-location-submit
+              data-pending-label="Guardando…"
+            >
+              Guardar
+            </button>
+          </div>
+        </form>
+      </dialog>
     </main>
 
     <script type="module" src="js/pages/detail.js"></script>

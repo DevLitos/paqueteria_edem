@@ -48,6 +48,26 @@ export const usersRepository = {
       select: { id: true, firstName: true, lastName: true, email: true, type: true },
     }),
 
+  findExistingEmails: (emails: string[]) =>
+    prisma.user.findMany({
+      where: { email: { in: emails, mode: 'insensitive' } },
+      select: { email: true },
+    }),
+
+  createManyInBatches: (users: CreateUserInput[], batchSize: number) =>
+    prisma.$transaction(async tx => {
+      let created = 0
+      for (let i = 0; i < users.length; i += batchSize) {
+        const batch = users.slice(i, i + batchSize)
+        const result = await tx.user.createMany({
+          data: batch.map(user => ({ ...user, passwordHash: '!', isReception: false })),
+          skipDuplicates: true,
+        })
+        created += result.count
+      }
+      return created
+    }),
+
   findById: (id: number) =>
     prisma.user.findUnique({
       where: { id },

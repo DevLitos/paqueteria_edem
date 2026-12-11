@@ -3,6 +3,7 @@ import {
   createPackageSchema,
   packageIdParamsSchema,
   pickupCodeSchema,
+  updatePackageLocationSchema,
 } from '../schemas/packages.schema.js'
 import { packagesService } from '../services/packages.service.js'
 
@@ -19,6 +20,12 @@ export const packagesController = {
   getById: async (req: Request, res: Response) => {
     const { id } = packageIdParamsSchema.parse(req.params)
     res.status(200).json(await packagesService.getById(id))
+  },
+
+  updateLocation: async (req: Request, res: Response) => {
+    const { id } = packageIdParamsSchema.parse(req.params)
+    const { locationId } = updatePackageLocationSchema.parse(req.body)
+    res.status(200).json(await packagesService.updateLocation(id, locationId))
   },
 
   verifyCode: async (req: Request, res: Response) => {

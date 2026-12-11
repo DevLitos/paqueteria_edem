@@ -73,6 +73,15 @@ export const packagesService = {
     return found
   },
 
+  async updateLocation(id: number, locationId: number) {
+    if (!(await packagesRepository.findById(id))) throw new NotFoundError('Package')
+    if (!(await locationsRepository.findById(locationId))) throw new NotFoundError('Location')
+    if (!(await packagesRepository.updateLocation(id, locationId))) {
+      throw new ConflictError('Package already delivered')
+    }
+    return this.getById(id)
+  },
+
   async verifyCode(code: string) {
     const { package: pkg } = await checkPickupCode(code)
     return {

@@ -9,9 +9,10 @@ import { formatFullName } from '../lib/full-name.js'
 import { formatPackageCode } from '../lib/package-code.js'
 import { fetchLocations } from '../resources/locations.js'
 import { createPackage } from '../resources/packages.js'
-import { createUser, searchUsers } from '../resources/users.js'
+import { createUser, importUsers, searchUsers } from '../resources/users.js'
 import { hideMessage, setPending, showMessage } from '../ui/feedback.js'
 import { setupRecipientDialog } from '../ui/recipient-dialog.js'
+import { setupRecipientImportDialog } from '../ui/recipient-import-dialog.js'
 import { setupUserSearch } from '../ui/user-search.js'
 
 // El back responde 404 cuando el destinatario o la ubicación no existen.
@@ -77,6 +78,12 @@ setupRecipientDialog({
     ownerStatus.textContent = `Destinatario elegido: ${user.email}`
     selectOwner(user)
   },
+})
+
+setupRecipientImportDialog({
+  dialog: document.querySelector('[data-import-dialog]'),
+  openButton: form.querySelector('[data-action="import-recipients"]'),
+  importUsers,
 })
 
 // ---------- Ubicación ----------

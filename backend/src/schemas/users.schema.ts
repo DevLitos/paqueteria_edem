@@ -13,3 +13,7 @@ export const createUserSchema = z.object({
 })
 
 export type CreateUserInput = z.infer<typeof createUserSchema>
+
+export const importUsersSchema = z.object({
+  users: z.array(createUserSchema).min(1).max(500),
+})
