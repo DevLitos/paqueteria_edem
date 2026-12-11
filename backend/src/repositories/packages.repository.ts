@@ -11,10 +11,23 @@ const packageInclude = {
   location: { select: { id: true, code: true } },
 } as const
 
+// Detalle (GET /packages/:id): además, quién recibió y quién entregó (solo nombre) y el último
+// aviso enviado. Se usa solo aquí para no cambiar las respuestas de POST /packages ni de verify-code.
+const packageDetailInclude = {
+  ...packageInclude,
+  personalReceptor: { select: { firstName: true, lastName: true } },
+  personalDeliveredBy: { select: { firstName: true, lastName: true } },
+  emailNotifications: {
+    orderBy: { id: 'desc' },
+    take: 1,
+    select: { status: true, sentAt: true },
+  },
+} as const
+
 export const packagesRepository = {
   // Paquete por id o null si no existe.
   findById: (id: number) =>
-    prisma.package.findUnique({ where: { id }, include: packageInclude }),
+    prisma.package.findUnique({ where: { id }, include: packageDetailInclude }),
 
   // Crea el paquete y su código de recogida en una transacción: se guardan los dos o ninguno.
   // `tx` es el cliente que participa en la transacción. Solo se guarda el hash del código.

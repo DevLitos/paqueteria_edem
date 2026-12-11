@@ -18,3 +18,13 @@ export function verifyPickupCode(code) {
 export function deliverPackage(code) {
   return request('/packages/deliver', { method: 'POST', body: { code } })
 }
+
+/** GET /packages/:id → detalle del paquete (quién recibió y entregó, y el último aviso). */
+export function getPackage(id) {
+  return request(`/packages/${id}`)
+}
+
+/** POST /packages/:id/resend-notification → 204. El envío es asíncrono: no confirma que salga. */
+export function resendPackageNotification(id) {
+  return request(`/packages/${id}/resend-notification`, { method: 'POST' })
+}

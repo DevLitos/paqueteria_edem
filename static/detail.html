@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Paquetería EDEM | Detalle del paquete</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <p class="app-header__brand">Paquetería EDEM</p>
+      <nav class="app-header__nav" aria-label="Principal">
+        <a class="app-header__link" href="receive.html">Recibir paquete</a>
+        <a class="app-header__link" href="deliver.html">Entregar paquete</a>
+      </nav>
+      <div class="app-header__session">
+        <span class="app-header__user" data-user-name></span>
+        <button class="button" type="button" data-action="logout">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <main class="page">
+      <p class="banner banner--error" role="alert" data-shell-error hidden></p>
+
+      <h1 class="page__title">Detalle del paquete</h1>
+
+      <p class="banner banner--error" role="alert" data-load-error hidden></p>
+
+      <section class="card package-result" aria-labelledby="package-title" data-package hidden>
+        <h2 class="card__title" id="package-title" data-field="code"></h2>
+        <dl class="package-result__details">
+          <dt class="package-result__term">Destinatario</dt>
+          <dd class="package-result__value" data-field="owner"></dd>
+          <dt class="package-result__term">Ubicación</dt>
+          <dd class="package-result__value" data-field="location"></dd>
+          <dt class="package-result__term">Recibido</dt>
+          <dd class="package-result__value" data-field="received"></dd>
+          <dt class="package-result__term">Entregado</dt>
+          <dd class="package-result__value" data-field="delivered"></dd>
+          <dt class="package-result__term">Último aviso</dt>
+          <dd class="package-result__value" data-field="notification"></dd>
+        </dl>
+
+        <p class="banner banner--info" role="status" data-resend-info hidden></p>
+        <p class="banner banner--error" role="alert" data-resend-error hidden></p>
+
+        <div class="form__actions">
+          <button class="button" type="button" data-action="refresh">Actualizar</button>
+          <button
+            class="button button--primary"
+            type="button"
+            data-action="resend"
+            data-pending-label="Reenviando…"
+          >
+            Reenviar aviso
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="js/pages/detail.js"></script>
+  </body>
+</html>
