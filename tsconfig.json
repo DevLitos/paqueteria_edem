@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["backend", "prisma", "prisma7.config.ts"]
+  "include": ["backend", "prisma", "checks", "prisma7.config.ts"]
 }

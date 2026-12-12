@@ -53,7 +53,7 @@ sequenceDiagram
     Note over Rep: Llega el repartidor con un paquete
     Rep->>F: Inicia sesión con email y contraseña al empezar el turno
     F->>API: POST /auth/login
-    API-->>F: { token } (JWT propio, 15 min) · 403 si no es de recepción
+    API-->>F: { token } (JWT propio, JWT_TTL_MINUTES, 15 por defecto) · 403 si no es de recepción
 
     Rep->>F: Formulario: destinatario, remitente, ubicación
     F->>API: POST /packages
@@ -123,7 +123,6 @@ Todas las rutas que no son públicas exigen login de **recepción** (403 si el u
 | POST | `/auth/login` | público | Email + contraseña → `{ token }`. 401 genérico si las credenciales no son válidas; 403 si son válidas pero no es de recepción. **Desde el sprint 3.** |
 | GET | `/auth/me` | recepción | Usuario actual: `{ user: { sub, email, name } }` |
 | GET | `/auth/config` | público | Modo de auth (`local`; `microsoft` en el futuro), para que el front sepa qué pantalla de entrada mostrar |
-| POST | `/auth/mock-login` | público | **Solo hasta el sprint 3**, se elimina con el login real |
 | POST | `/packages` | recepción | Recibir paquete, generar el código de recogida y enviar email |
 | GET | `/packages?status=&owner=&search=&page=&sort=` | recepción | Listado con filtros y paginación (`search` recibe el id numérico) |
 | GET | `/packages/:id` | recepción | Detalle (quién lo recibió y entregó, y cuándo) |
@@ -173,7 +172,7 @@ Al empezar, los tres juntos: **contrato de la API** (endpoints + JSON de ejemplo
 
 | Bloque | Tareas | Asignado a |
 |---|---|---|
-| **3.A** | **B** **Auth real** (el rol único ya está hecho: `is_reception`, sin `requireRole` ni `role` en `AuthPayload`): proveedor JWT para `requireAuth` (verifica el JWT propio HS256 de 15 min con solo `sub` = id; recarga el usuario de la BD y exige `active` e `is_reception`, si no 403, igual que hoy el `mock`); emisión del JWT en un único servicio, que reutilizaría Microsoft; `POST /auth/login` con Argon2id y `DUMMY_HASH` (401 genérico "credenciales inválidas"; `"!"` no es un hash válido, así que se sustituye por `DUMMY_HASH` antes de verificar; 403 si la contraseña es correcta pero no es de recepción). **Se eliminan** el proveedor `mock`, `POST /auth/mock-login` y `DEMO_USER_EMAIL`. `AUTH_MODE` pasa a `local \| microsoft` (por defecto `local`; `microsoft` sigue respondiendo 501) y solo decide qué rutas de login se montan; `requireAuth` usa siempre el proveedor JWT. Se añade `JWT_SECRET`. **Usuarios para probar en local:** el seed crea 1-2 usuarios de recepción ficticios con la contraseña de `SEED_RECEPTION_PASSWORD` (en `.env`, nunca en el repo) y `prisma/create-user.ts` da de alta un usuario de recepción pidiendo email, nombre y contraseña (Prisma Studio no sirve porque no genera el hash). Índice de email con `lower(email)`. Pendiente del esqueleto: helmet y cors (solo desarrollo). **Front:** conectar el login de 1.C al back real (el 403 ya está contemplado en el login y en `api.js`) | Carlos |
+| **3.A** | **B** **Auth real** (el rol único ya está hecho: `is_reception`, sin `requireRole` ni `role` en `AuthPayload`): proveedor JWT para `requireAuth` (verifica el JWT propio HS256 de 15 min con solo `sub` = id; recarga el usuario de la BD y exige `active` e `is_reception`, si no 403, igual que hoy el `mock`); emisión del JWT en un único servicio, que reutilizaría Microsoft; `POST /auth/login` con Argon2id y `DUMMY_HASH` (401 genérico "credenciales inválidas"; `"!"` no es un hash válido, así que se sustituye por `DUMMY_HASH` antes de verificar; 403 si la contraseña es correcta pero no es de recepción). **Se eliminan** el proveedor `mock`, `POST /auth/mock-login` y `DEMO_USER_EMAIL`. `AUTH_MODE` pasa a `local \| microsoft` (por defecto `local`; `microsoft` sigue respondiendo 501) y solo decide qué rutas de login se montan; `requireAuth` usa siempre el proveedor JWT. Se añade `JWT_SECRET`. **Usuarios para probar en local:** el seed crea 1-2 usuarios de recepción ficticios con la contraseña de `SEED_RECEPTION_PASSWORD` (en `.env`, nunca en el repo) y `prisma/create-user.ts` da de alta un usuario de recepción pidiendo email, nombre y contraseña (Prisma Studio no sirve porque no genera el hash). Índice de email con `lower(email)`. Pendiente del esqueleto: helmet y cors (solo desarrollo). **Front:** conectar el login de 1.C al back real (el 403 ya está contemplado en el login y en `api.js`). **Hecho** (detalle en `s3A-s4A-implementation.md`): duración del JWT configurable con `JWT_TTL_MINUTES`, rate limit propio del login (`LOGIN_RATE_LIMIT_MAX`), `trust proxy` (`TRUST_PROXY`) y comprobaciones en `checks/s3a.ts` | Carlos |
 | **3.B** | **B+F** `pickup_codes` (7 dígitos con `crypto.randomInt(0, 10_000_000)` rellenado con ceros, único entre los activos, HMAC con `PICKUP_CODE_SECRET`, caducidad, un solo uso, creado dentro del alta) + módulo de notificaciones con **Resend** (SDK oficial, `RESEND_API_KEY` y `EMAIL_FROM`, envío asíncrono tras el commit, `resend-notification`) + plantilla del email, que contiene solo el código | Mario |
 | **3.C** | **B+F** `POST /packages/verify-code` (busca por código, comprueba caducidad y uso, **no cambia nada** y devuelve id + nombre del destinatario + ubicación) y `POST /packages/deliver` (repite las comprobaciones y, en una transacción, marca el código como usado con la condición `used_at IS NULL` y el paquete como `delivered` con `personal_delivered_by` y `delivered_at`; la condición evita una entrega doble por dos clics). Los dos con rate limit propio y estricto. Pantalla de entrega: teclear el código (7 dígitos, como texto), mostrar `P-<id>`, nombre y ubicación, y botón "Confirmar entrega" | David |
 
@@ -194,7 +193,7 @@ Los tres juntos, antes del control: probar el flujo completo (login → alta →
 | Bloque | Tareas | Asignado a |
 |---|---|---|
 | **5.A** | **B** Pulido y corrección de errores del back + tests que falten | |
-| **5.B** | **Infra+test** Despliegue final (variables `JWT_SECRET`, `PICKUP_CODE_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`) y prueba del flujo completo en el entorno desplegado | |
+| **5.B** | **Infra+test** Despliegue final (variables `JWT_SECRET`, `TRUST_PROXY=1`, `PICKUP_CODE_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`; seed con `SEED_RECEPTION_PASSWORD` y `NODE_ENV=production`) y prueba del flujo completo en el entorno desplegado | |
 | **5.C** | **F** Pulido y corrección de errores del front + guion de la demo | |
 
 Los tres juntos: slides (5-7 min) y ensayo. En las slides, Microsoft se presenta como línea futura y se explica por qué es fácil de añadir.
@@ -240,7 +239,7 @@ Puntos abiertos:
 ## 7. Líneas futuras
 
 - **Login con Microsoft** (si el proyecto pasa a producción). Ya queda preparado:
-  - La interfaz `AuthProvider`, `AUTH_MODE` como flag y `microsoft.provider.ts` (hoy responde 501).
+  - La interfaz `AuthProvider` y `AUTH_MODE` como flag: con `AUTH_MODE=microsoft` no se monta `POST /auth/login` y `GET /auth/microsoft` responde 501. (`microsoft.provider.ts` se eliminó en 3.A: Microsoft no autentica peticiones, solo cambia cómo se obtiene el JWT.)
   - La emisión del JWT en un único servicio: Microsoft solo verifica la identidad y el back emite **el mismo JWT** que el login local.
   - La regla de acceso en `requireAuth` (existe, activo e `is_reception`), que no cambia.
   - La guía `MSAL-auth-integration.md`.
