@@ -1,6 +1,17 @@
 import { prisma } from '../db.js'
 import { ConflictError } from '../errors/app-error.js'
-import type { CreatePackageInput } from '../schemas/packages.schema.js'
+import type {
+  CreatePackageInput,
+  ListPackagesQuery,
+  PackageSort,
+} from '../schemas/packages.schema.js'
+
+// Orden del listado según `sort`. Siempre con desempate por id: sin él, dos paquetes con la
+// misma fecha podrían salir en páginas distintas o repetidos al paginar.
+const LIST_ORDER_BY = {
+  '-receivedAt': [{ receivedAt: 'desc' }, { id: 'desc' }],
+  receivedAt: [{ receivedAt: 'asc' }, { id: 'asc' }],
+} as const satisfies Record<PackageSort, object>
 
 // Qué datos devuelve la API de un paquete: el paquete + resumen del destinatario y la ubicación
 // (sin password_hash ni otros campos internos de users).
@@ -28,6 +39,25 @@ export const packagesRepository = {
   // Paquete por id o null si no existe.
   findById: (id: number) =>
     prisma.package.findUnique({ where: { id }, include: packageDetailInclude }),
+
+  // Listado (GET /packages): una página de paquetes y el total con los mismos filtros, en la
+  // misma transacción para que cuadren. Un filtro `undefined` no filtra.
+  findMany: (
+    filters: { status?: ListPackagesQuery['status']; ownerId?: number; id?: number },
+    { skip, take, sort }: { skip: number; take: number; sort: PackageSort },
+  ) => {
+    const where = { status: filters.status, ownerId: filters.ownerId, id: filters.id }
+    return prisma.$transaction([
+      prisma.package.findMany({
+        where,
+        include: packageInclude, // destinatario y ubicación, sin datos internos de users
+        orderBy: [...LIST_ORDER_BY[sort]],
+        skip,
+        take,
+      }),
+      prisma.package.count({ where }),
+    ])
+  },
 
   // Crea el paquete y su código de recogida en una transacción: se guardan los dos o ninguno.
   // `tx` es el cliente que participa en la transacción. Solo se guarda el hash del código.

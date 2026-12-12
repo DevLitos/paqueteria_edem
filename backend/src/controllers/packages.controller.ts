@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
 import {
   createPackageSchema,
+  listPackagesQuerySchema,
   packageIdParamsSchema,
   pickupCodeSchema,
   updatePackageLocationSchema,
@@ -14,6 +15,13 @@ export const packagesController = {
     const body = createPackageSchema.parse(req.body)
     const receptorId = Number(req.user!.sub)
     res.status(201).json(await packagesService.create(body, receptorId))
+  },
+
+  // GET /packages → 200 { items, total, page, pageSize, totalPages }.
+  // Express 5: req.query es de solo lectura, así que se valida aquí y no con un middleware.
+  list: async (req: Request, res: Response) => {
+    const query = listPackagesQuerySchema.parse(req.query)
+    res.status(200).json(await packagesService.list(query))
   },
 
   // GET /packages/:id → 200 con el paquete (404 si no existe).

@@ -821,9 +821,10 @@ En el navegador:
 - [ ] `MSAL-auth-integration.md` aún habla de `role` en el JWT y de `require-role.ts`: actualizarlo o avisar a quien lo mantenga (no tocado en 3.A)
 
 ### 4.A
-- [ ] `listPackagesQuerySchema` con `MAX_INT4` (y el mismo tope en `packageIdParamsSchema`)
-- [ ] `packagesRepository.findMany` (+ count, orden con desempate)
-- [ ] `packagesService.list`, `packagesController.list`, ruta antes de `/:id`
+- [x] `listPackagesQuerySchema` con `MAX_INT4` (y el mismo tope en `packageIdParamsSchema`). Orden solo por `receivedAt` (asc/desc); el de `deliveredAt` se recortó
+- [x] `packagesRepository.findMany` (+ count, orden con desempate)
+- [x] `packagesService.list`, `packagesController.list`, ruta antes de `/:id`
+- [x] `checks/s4a.ts`: 16/16 con la BD vacía y 24/24 con 5 paquetes de prueba (insertados por SQL y borrados después)
 - [ ] Contrato enviado a Mario (4.B)
 - [ ] `listPackages`, `package-status.js`, `date-format.js`, `parsePackageCode`
 - [ ] `packages.html` + `ui/package-table.js` + `pages/packages.js`

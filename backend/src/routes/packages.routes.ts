@@ -17,6 +17,7 @@ const pickupCodeLimiter = rateLimit({
   message: { error: 'Too many attempts, please try again later' },
 })
 
+packagesRouter.get('/', packagesController.list) // antes de '/:id'
 packagesRouter.post('/', packagesController.create)
 packagesRouter.post('/verify-code', pickupCodeLimiter, packagesController.verifyCode)
 packagesRouter.post('/deliver', pickupCodeLimiter, packagesController.deliver)

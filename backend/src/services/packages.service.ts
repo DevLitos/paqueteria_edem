@@ -2,7 +2,10 @@ import { ConflictError, GoneError, NotFoundError } from '../errors/app-error.js'
 import { locationsRepository } from '../repositories/locations.repository.js'
 import { packagesRepository } from '../repositories/packages.repository.js'
 import { usersRepository } from '../repositories/users.repository.js'
-import type { CreatePackageInput } from '../schemas/packages.schema.js'
+import type {
+  CreatePackageInput,
+  ListPackagesQuery,
+} from '../schemas/packages.schema.js'
 import { notificationsService } from './notifications.service.js'
 import {
   PICKUP_CODE_TTL_MS,
@@ -63,6 +66,21 @@ export const packagesService = {
         if (isUniqueViolation(err) && attempt < MAX_ATTEMPTS) continue
         throw err
       }
+    }
+  },
+
+  // GET /packages: una página del listado. Una página que no existe devuelve `items: []`.
+  async list({ status, owner, search, page, pageSize, sort }: ListPackagesQuery) {
+    const [items, total] = await packagesRepository.findMany(
+      { status, ownerId: owner, id: search },
+      { skip: (page - 1) * pageSize, take: pageSize, sort },
+    )
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
     }
   },
 
