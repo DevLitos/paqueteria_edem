@@ -1,10 +1,11 @@
 import { request } from '../api.js'
 
-// FALTA DEL BACK: POST /auth/login no existe todavía (bloque 3.A).
-// Contrato acordado: { email, password } → 200 { token } · 401 si las credenciales no son válidas
-// · 403 si son válidas pero el usuario no es de recepción (único rol de la app).
-// Hasta entonces responde 404 y el login muestra el error. Además, el seed guarda "!" como
-// contraseña, así que nadie puede entrar hasta que 3.A añada contraseñas Argon2id al seed.
+// POST /auth/login: { email, password } → 200 { token }
+// · 400 si los datos no son válidos · 401 si las credenciales no son válidas (mismo mensaje
+// exista o no el email) · 403 si son válidas pero el usuario no tiene acceso (no es de
+// recepción o está dado de baja) · 429 tras demasiados intentos fallidos desde la misma IP
+// · 404 con AUTH_MODE=microsoft, donde esta ruta no se monta.
+// redirectOnAuthError: false porque aquí un 401/403 se muestra en el formulario.
 export function login({ email, password }) {
   return request('/auth/login', {
     method: 'POST',

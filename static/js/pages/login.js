@@ -12,8 +12,9 @@ const ACCESS_DENIED_MESSAGE =
 const LOGIN_ERROR_MESSAGES = {
   401: 'Email o contraseña incorrectos.',
   403: ACCESS_DENIED_MESSAGE,
-  // FALTA DEL BACK: mientras no exista POST /auth/login (3.A) la respuesta es 404.
+  // Con AUTH_MODE=microsoft el back no monta POST /auth/login.
   404: 'El inicio de sesión no está disponible en este momento.',
+  429: 'Demasiados intentos fallidos. Espera unos minutos y vuelve a intentarlo.',
 }
 
 // Motivos con los que api.js devuelve al login (?reason=...).
