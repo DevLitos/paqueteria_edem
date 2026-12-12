@@ -124,6 +124,8 @@ export const packagesRepository = {
   // Para el reenvío: hace caducar los códigos vigentes y sin usar, y crea uno nuevo.
   replacePickupCode: (packageId: number, codeHash: string, expiresAt: Date) =>
     prisma.$transaction(async tx => {
+      // Bloquea el paquete: dos reenvíos a la vez se ejecutan en fila y solo queda un código vigente.
+      await tx.$queryRaw`SELECT id FROM packages WHERE id = ${packageId} FOR UPDATE`
       await tx.pickupCode.updateMany({
         where: { packageId, usedAt: null, expiresAt: { gt: new Date() } },
         data: { expiresAt: new Date() },
