@@ -11,7 +11,7 @@ declare global {
   }
 }
 
-// Agnóstico al proveedor (mock o microsoft): deja el usuario en req.user y el resto
+// Delega en el proveedor JWT (auth/index.ts): deja el usuario en req.user y el resto
 // de la API solo lee eso. Es también la única autorización: el proveedor rechaza con 403
 // a quien no es de recepción o está inactivo, así que no hay requireRole.
 // Express 5 envía al errorHandler los errores de funciones async.

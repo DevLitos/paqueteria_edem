@@ -1,10 +1,33 @@
 import { prisma } from '../db.js'
 import type { CreateUserInput } from '../schemas/users.schema.js'
 
+// Lo que necesita la autenticación de un usuario (nunca el hash, salvo en findForLogin).
+const authUserSelect = {
+  id: true,
+  email: true,
+  firstName: true,
+  lastName: true,
+  isReception: true,
+  active: true,
+} as const
+
 // Capa de acceso a datos: solo aquí se habla con Prisma.
 export const usersRepository = {
-  // Para la autenticación. Se busca sin distinguir mayúsculas (el índice único sobre
-  // lower(email) está pendiente, ver plan sección 3).
+  // requireAuth: recarga en cada petición el usuario del token (activo, de recepción, nombre).
+  findAuthUserById: (id: number) =>
+    prisma.user.findUnique({ where: { id }, select: authUserSelect }),
+
+  // Login: la ÚNICA consulta que devuelve el hash. Sin distinguir mayúsculas, así un usuario
+  // guardado como "Ana@x.com" sigue pudiendo entrar; ux_users_email_lower garantiza que hay
+  // como mucho uno.
+  findForLogin: (email: string) =>
+    prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      select: { ...authUserSelect, passwordHash: true },
+    }),
+
+  // Búsqueda por email sin distinguir mayúsculas (la usa el alta de destinatarios para
+  // detectar duplicados antes de crear).
   findByEmail: (email: string) =>
     prisma.user.findFirst({
       where: { email: { equals: email, mode: 'insensitive' } },

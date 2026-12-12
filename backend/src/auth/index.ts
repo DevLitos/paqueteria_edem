@@ -1,8 +1,6 @@
-import { config } from '../config.js';
-import type { AuthProvider } from './auth-provider.js';
-import { microsoftProvider } from './microsoft.provider.js';
-import { mockProvider } from './mock.provider.js';
+import type { AuthProvider } from './auth-provider.js'
+import { jwtProvider } from './jwt.provider.js'
 
-// Único sitio donde se mira AUTH_MODE para elegir proveedor.
-export const authProvider: AuthProvider =
-  config.AUTH_MODE === 'microsoft' ? microsoftProvider : mockProvider;
+// Proveedor con el que requireAuth autentica las peticiones: siempre el JWT propio.
+// AUTH_MODE no cambia esto, solo decide qué rutas de login se montan (auth.routes.ts).
+export const authProvider: AuthProvider = jwtProvider
