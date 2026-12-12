@@ -119,6 +119,7 @@ export const packagesService = {
   async resendNotification(id: number) {
     const pkg = await packagesRepository.findById(id)
     if (!pkg) throw new NotFoundError('Package')
+    if (pkg.status === 'delivered') throw new ConflictError('Package already delivered')
 
     for (let attempt = 1; ; attempt++) {
       const code = generatePickupCode()
