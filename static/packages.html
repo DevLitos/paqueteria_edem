@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Paquetería EDEM | Paquetes</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <p class="app-header__brand">Paquetería EDEM</p>
+      <nav class="app-header__nav" aria-label="Principal">
+        <a class="app-header__link" href="receive.html">Recibir paquete</a>
+        <a class="app-header__link" href="deliver.html">Entregar paquete</a>
+        <a class="app-header__link" href="packages.html" aria-current="page">Paquetes</a>
+      </nav>
+      <div class="app-header__session">
+        <span class="app-header__user" data-user-name></span>
+        <button class="button" type="button" data-action="logout">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <main class="page page--wide">
+      <p class="banner banner--error" role="alert" data-shell-error hidden></p>
+
+      <h1 class="page__title">Paquetes</h1>
+
+      <form class="card form" role="search" aria-label="Filtrar paquetes" data-filters novalidate>
+        <div class="form__row form__row--filters">
+          <label class="field">
+            <span class="field__label">Estado</span>
+            <select class="field__input" name="status" data-auto-submit>
+              <option value="">Todos</option>
+              <option value="stored">Guardados</option>
+              <option value="delivered">Entregados</option>
+            </select>
+          </label>
+
+          <div class="field">
+            <label class="field__label" for="search-code">Código</label>
+            <input
+              class="field__input"
+              id="search-code"
+              name="search"
+              type="text"
+              inputmode="text"
+              autocomplete="off"
+              maxlength="20"
+              placeholder="P-34"
+              aria-describedby="search-code-error"
+              data-search-code
+            />
+            <p
+              class="field__hint field__hint--error"
+              id="search-code-error"
+              role="alert"
+              data-search-error
+              hidden
+            ></p>
+          </div>
+
+          <label class="field">
+            <span class="field__label">Orden</span>
+            <select class="field__input" name="sort" data-auto-submit>
+              <option value="-receivedAt">Más recientes primero</option>
+              <option value="receivedAt">Más antiguos primero</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="owner-search">Destinatario</label>
+          <!-- Este campo solo busca: el id elegido se guarda en el input oculto (name="owner"). -->
+          <input
+            class="field__input"
+            id="owner-search"
+            type="text"
+            maxlength="100"
+            autocomplete="off"
+            aria-describedby="owner-search-hint owner-search-status"
+            data-owner-search
+          />
+          <input type="hidden" name="owner" data-owner-id />
+          <p class="field__hint" id="owner-search-hint">
+            Escribe nombre, apellido o email y elige de la lista. Déjalo vacío para ver todos.
+          </p>
+          <ul class="user-search__results" data-owner-results></ul>
+          <p class="user-search__status" id="owner-search-status" role="status" data-owner-status></p>
+          <p class="field__hint field__hint--error" role="alert" data-owner-error hidden></p>
+        </div>
+
+        <div class="form__actions">
+          <button class="button" type="button" data-action="clear">Limpiar filtros</button>
+          <button class="button button--primary" type="submit">Buscar</button>
+        </div>
+      </form>
+
+      <section class="card" aria-labelledby="results-title">
+        <h2 class="card__title" id="results-title">Resultados</h2>
+        <p class="list-summary" role="status" tabindex="-1" data-summary></p>
+        <p class="banner banner--error" role="alert" data-list-error hidden></p>
+
+        <div class="table-wrapper" data-table-wrapper>
+          <table class="data-table">
+            <caption class="visually-hidden">Paquetes</caption>
+            <thead>
+              <tr>
+                <th class="data-table__head" scope="col">Código</th>
+                <th class="data-table__head" scope="col">Destinatario</th>
+                <th class="data-table__head" scope="col">Ubicación</th>
+                <th class="data-table__head" scope="col">Estado</th>
+                <th class="data-table__head" scope="col">Recibido</th>
+                <th class="data-table__head" scope="col">Entregado</th>
+                <th class="data-table__head" scope="col">Remitente</th>
+              </tr>
+            </thead>
+            <tbody data-rows></tbody>
+          </table>
+        </div>
+
+        <nav class="pagination" aria-label="Paginación" data-pagination hidden>
+          <button class="button" type="button" data-action="prev">Anterior</button>
+          <span class="pagination__info" data-page-info></span>
+          <button class="button" type="button" data-action="next">Siguiente</button>
+        </nav>
+      </section>
+    </main>
+
+    <script type="module" src="js/pages/packages.js"></script>
+  </body>
+</html>

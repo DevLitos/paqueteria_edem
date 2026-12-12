@@ -11,6 +11,22 @@ export function createPackage(data) {
   return request('/packages', { method: 'POST', body: data })
 }
 
+/**
+ * GET /packages → { items, total, page, pageSize, totalPages }
+ * Cada elemento: { id, status, sender, receivedAt, deliveredAt, owner, location }.
+ * Los filtros vacíos o `undefined` no se envían: el back rechaza "" (400).
+ * @param {{ status?: string, owner?: number, search?: number, page?: number, sort?: string }} filters
+ * @param {{ signal?: AbortSignal }} [options] Para cancelar la carga anterior.
+ */
+export function listPackages(filters, { signal } = {}) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== null && value !== '') params.set(key, String(value))
+  }
+  const query = params.toString()
+  return request(query ? `/packages?${query}` : '/packages', { signal })
+}
+
 export function verifyPickupCode(code) {
   return request('/packages/verify-code', { method: 'POST', body: { code } })
 }

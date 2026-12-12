@@ -826,9 +826,10 @@ En el navegador:
 - [x] `packagesService.list`, `packagesController.list`, ruta antes de `/:id`
 - [x] `checks/s4a.ts`: 16/16 con la BD vacía y 24/24 con 5 paquetes de prueba (insertados por SQL y borrados después)
 - [ ] Contrato enviado a Mario (4.B)
-- [ ] `listPackages`, `package-status.js`, `date-format.js`, `parsePackageCode`
-- [ ] `packages.html` + `ui/package-table.js` + `pages/packages.js`
-- [ ] CSS del listado + enlace en el nav (solo páginas que existan)
+- [x] `listPackages`, `package-status.js`, `date-format.js`, `parsePackageCode`
+- [x] `packages.html` + `ui/package-table.js` + `pages/packages.js` (enlace a `detail.html?id=`, la página de 4.B). Sin filtros en la URL (recortado)
+- [x] CSS del listado (`.page--wide` en `layout.css`, sección "Listado" al final de `components.css`) + enlace "Paquetes" en el nav de las 4 pantallas
+- [x] Prueba E2E en Chrome headless: 25/25 (login real, filtros, código, destinatario, paginación, remitente con HTML mostrado como texto, sin errores de JS ni CSP). Único 404: `favicon.ico`, que no existe en ninguna pantalla
 - [ ] (Recortable) paquetes de demo en el seed, sin borrar nada
 - [ ] `checks/s4a.ts` + pruebas en el navegador
 - [ ] PR a `main` **antes de que se congele el código el 13**

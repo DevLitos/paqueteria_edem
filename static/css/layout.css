@@ -7,6 +7,11 @@
   padding-block: var(--space-6) var(--space-8);
 }
 
+/* Pantallas con tablas (listado de paquetes). */
+.page--wide {
+  width: min(100% - 2rem, 68rem);
+}
+
 .page--narrow {
   width: min(100% - 2rem, 26rem);
   padding-block: var(--space-8);
