@@ -27,3 +27,17 @@ export const loginRateLimiter = rateLimit({
   message: { error: 'Too many login attempts, try again later' },
   skip,
 })
+
+// Reenvío del aviso: cada llamada invalida el código vigente y envía un email (cuota de Resend).
+// 5/min por usuario autenticado; aquí SÍ cuentan las peticiones correctas, porque el abuso
+// consiste precisamente en repetir reenvíos con éxito (a diferencia de pickupCodeLimiter,
+// que solo limita los intentos fallidos de adivinar el código).
+export const resendNotificationLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 5,
+  keyGenerator: req => req.user!.sub, // la ruta va siempre detrás de requireAuth
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many resend requests, please try again later' },
+  skip,
+})

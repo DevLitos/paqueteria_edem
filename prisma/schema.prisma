@@ -79,6 +79,8 @@ model Package {
 
   emailNotifications EmailNotification[]
 
+  @@index([ownerId, receivedAt(sort: Desc)])
+  @@index([receivedAt(sort: Desc)])
   @@map("packages")
 }
 

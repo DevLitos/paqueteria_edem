@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { packagesController } from '../controllers/packages.controller.js'
 import { requireAuth } from '../middlewares/require-auth.js'
+import { resendNotificationLimiter } from '../middlewares/rate-limit.js'
 
 export const packagesRouter = Router()
 
@@ -25,5 +26,6 @@ packagesRouter.get('/:id', packagesController.getById)
 packagesRouter.patch('/:id', packagesController.updateLocation)
 packagesRouter.post(
   '/:id/resend-notification',
+  resendNotificationLimiter,
   packagesController.resendNotification,
 )

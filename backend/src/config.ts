@@ -37,7 +37,11 @@ const envSchema = z.object({
         .map(origin => origin.trim())
         .filter(Boolean),
     ),
-  PICKUP_CODE_SECRET: z.string().min(1),
+  // Secreto del HMAC de los códigos de recogida: mismo mínimo que JWT_SECRET.
+  // Generar con: node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+  PICKUP_CODE_SECRET: z
+    .string()
+    .min(32, 'PICKUP_CODE_SECRET debe tener al menos 32 caracteres'),
   RESEND_API_KEY: z.string().min(1),
   EMAIL_FROM: z.string().min(1),
 })
